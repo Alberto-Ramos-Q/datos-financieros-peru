@@ -11,8 +11,8 @@
     "comparar[].contexto y contexto_actual: una o dos frases por episodio (de dónde partía la política y qué choques hubo), con fuentes oficiales; se muestran junto al gráfico de comparación. causas[].anexo = 'amplitud' agrega la frase automática con la medida de 13 grupos del Tablero. politica.nota_expectativas: nota fechada sobre cómo describió el BCRP las expectativas."
   ],
   "id": "2026-choque-energia",
-  "redactado_con_dato": "2026-10",
-  "redactado_el": "2026-11-13",
+  "redactado_con_dato": "2026-11",
+  "redactado_el": "2026-12-09",
   "titulo": "La inflación sobre el rango meta en 2026",
   "bajada": "Qué pasó con los precios desde que la inflación salió del rango meta del BCRP, qué lo explica según el INEI y el BCRP, y cómo respondió la política monetaria.",
   "inicio": "auto",
@@ -63,27 +63,30 @@
     },
     {
       "titulo": "Pasajes: alza rápida, bajada lenta",
-      "texto": "Con el desabastecimiento de gas natural vehicular y GLP tras la rotura del gasoducto de TGP, y el mayor precio internacional del petróleo, en marzo subieron los pasajes de mototaxi (13.5%), combi (12.7%), ómnibus y microbús (11.8%) y taxi (7.3%). En mayo los combustibles y los pasajes se estabilizaron en niveles altos, sin revertir el alza. Según el BCRP, en el corto plazo las tarifas de transporte suben rápido cuando sube el combustible y bajan poco cuando cae; por eso el choque, que es de energía, se ve también en la inflación sin alimentos y energía, que incluye el transporte.",
+      "texto": "Con el desabastecimiento de gas natural vehicular y GLP tras la rotura del gasoducto de TGP, y el mayor precio internacional del petróleo, en marzo subieron los pasajes de mototaxi (13.5%), combi (12.7%), ómnibus y microbús (11.8%) y taxi (7.3%). En mayo los combustibles y los pasajes se estabilizaron en niveles altos, sin revertir el alza. Según el BCRP, en el corto plazo las tarifas de transporte suben rápido cuando sube el combustible y bajan poco cuando cae; por eso el choque, que es de energía, se ve también en la inflación sin alimentos y energía, que incluye el transporte. En noviembre el transporte subió 1.12% en Lima, sobre todo por los pasajes aéreos (internacional 8.7%, nacional 6.6%), por una alta demanda, principalmente hacia Chiclayo por la visita del papa León XIV; también subieron el taxi (4.3%), el ómnibus y microbús (0.4%) y la combi (0.3%), por el encarecimiento de los combustibles.",
       "fuentes": [
         "ne-26-2026",
-        "ri-2026-09"
+        "ri-2026-09",
+        "inei-2026-11"
       ]
     },
     {
       "titulo": "Combustibles más caros",
-      "texto": "En marzo los gasoholes subieron 32.3%: el precio internacional subió 28.7% y, según el BCRP, el margen minorista 66.9% (por la mayor demanda ante el desabastecimiento de gas natural vehicular y GLP). En abril siguieron subiendo por el precio de paridad internacional, ligado al conflicto en Irán. En octubre volvieron a subir el GLP vehicular, el gasohol y el diésel, y el gas doméstico, por el mayor precio internacional del crudo.",
+      "texto": "En marzo los gasoholes subieron 32.3%: el precio internacional subió 28.7% y, según el BCRP, el margen minorista 66.9% (por la mayor demanda ante el desabastecimiento de gas natural vehicular y GLP). En abril siguieron subiendo por el precio de paridad internacional, ligado al conflicto en Irán. En octubre volvieron a subir el GLP vehicular, el gasohol y el diésel, y el gas doméstico, por el mayor precio internacional del crudo. En noviembre bajaron el gasohol (−4.1%) y el diésel (−1.5%), pero el GLP vehicular subió 19.2%.",
       "fuentes": [
         "ne-26-2026",
         "ne-33-2026",
-        "inei-2026-10"
+        "inei-2026-10",
+        "inei-2026-11"
       ]
     },
     {
       "titulo": "Alimentos y clima",
-      "texto": "Entre mayo y agosto la inflación subió sobre todo por alimentos como pescado fresco, huevos y carne de pollo. El pescado se encareció por oleajes anómalos que cerraron puertos y por la mayor temperatura del mar. En octubre subieron también choclo, zanahoria, arveja y papa: el INEI lo asocia a los efectos del Fenómeno El Niño Costero sobre la producción agrícola y la pesca, y al traslado del mayor precio de los combustibles a los costos de transporte y distribución.",
+      "texto": "Entre mayo y agosto la inflación subió sobre todo por alimentos como pescado fresco, huevos y carne de pollo. El pescado se encareció por oleajes anómalos que cerraron puertos y por la mayor temperatura del mar. En octubre subieron también choclo, zanahoria, arveja y papa: el INEI lo asocia a los efectos del Fenómeno El Niño Costero sobre la producción agrícola y la pesca, y al traslado del mayor precio de los combustibles a los costos de transporte y distribución. En noviembre los alimentos y bebidas subieron 3.69% en Lima, su mayor alza de 2026, y aportaron 0.90 de los 1.08 puntos del mes: hortalizas, legumbres y tubérculos como zanahoria y papa, con una oferta reducida por factores climáticos y mayor costo de transporte, y pescados como el bonito, por el desplazamiento de las especies de agua fría y el oleaje anómalo. El INEI vuelve a asociar el alza de productos agrícolas y de bonito y jurel al Fenómeno El Niño Costero.",
       "fuentes": [
         "ri-2026-09",
-        "inei-2026-10"
+        "inei-2026-10",
+        "inei-2026-11"
       ]
     },
     {
@@ -207,6 +210,11 @@
       "cita": "BCRP, Nota Informativa. Programa Monetario de noviembre 2026 (12 de noviembre de 2026)",
       "url": "https://www.bcrp.gob.pe/docs/Transparencia/Notas-Informativas/2026/nota-informativa-2026-11-12.pdf",
       "detalle": "párrafos 1, 2.ii, 2.iii y 3"
+    },
+    "inei-2026-11": {
+      "cita": "INEI, Informe de Precios N.° 12, diciembre 2026: Variación de los indicadores de precios de la economía, noviembre 2026 (1 de diciembre de 2026)",
+      "url": "https://www.inei.gob.pe/media/MenuRecursivo/boletines/boletin-de-precios.pdf",
+      "detalle": "pp. 3, 7 y 8"
     }
   }
 }

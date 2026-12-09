@@ -99,6 +99,21 @@ def month_long(ts: pd.Timestamp) -> str:
     return f"{MONTHS[ts.month - 1]} de {ts.year}"
 
 
+# Última decisión de política del BCRP, la misma que usa el tablero de transmisión del proyecto hermano.
+DECISION_BCRP = Path(__file__).resolve().parents[3] / "descargas-bcrp" / "config" / "decision_bcrp.json"
+
+
+def _bcrp_decision_after(last_month: pd.Timestamp) -> dict | None:
+    """La decisión del BCRP si cae en un mes posterior al último dato mensual de la tasa de referencia."""
+    if not DECISION_BCRP.exists():
+        return None
+    dec = json.loads(DECISION_BCRP.read_text(encoding="utf-8"))
+    fecha = pd.Timestamp(dec["fecha"])
+    if fecha.to_period("M") <= pd.Timestamp(last_month).to_period("M") or dec["tasa"] == dec["antes"]:
+        return None
+    return dec
+
+
 def month_short(ts: pd.Timestamp) -> str:
     return f"{MONTHS_SHORT[ts.month - 1]}-{ts.year}"
 
@@ -569,10 +584,22 @@ def build(comparable_dir: Path) -> dict:
         changes = pol_s[pol_s.diff().fillna(0) != 0]
         pol_since = (f", sin cambios desde {month_long(changes.index[-1])}"
                      if not changes.empty and changes.index[-1] < pol_s.index[-1] else "")
+        pol_txt = f"la tasa de referencia del BCRP está en {fmt_num(pol[1], 2)} %{pol_since}"
+        # 2026-12-09: la serie mensual del BCRP tarda; si hubo una decisión después de su último mes,
+        # decir «está en 4.25 %, sin cambios desde…» es falso. Se usa la decisión que también lee el
+        # tablero de transmisión (descargas-bcrp/config/decision_bcrp.json); sin ese archivo, igual que antes.
+        dec = _bcrp_decision_after(pol_s.index[-1])
+        if dec is not None:
+            verb = "subió" if dec["tasa"] > dec["antes"] else "bajó"
+            fecha = pd.Timestamp(dec["fecha"])
+            pol_txt = (f"la tasa de referencia del BCRP {verb} de {fmt_num(dec['antes'], 2)} % a "
+                       f"{fmt_num(dec['tasa'], 2)} % el {fecha.day} de {month_long(fecha)}"
+                       + (f", tras mantenerse sin cambios desde {month_long(changes.index[-1])}"
+                          if pol_since else ""))
         resumen.append(
             f"En el Perú, la tasa activa promedio en soles (TAMN) llegó a {fmt_num(a_now, 1)} % en "
             f"{month_long(act.index[-1])}{since}, {fmt_num(abs(diff), 1)} pp {dir_txt} que un año antes, "
-            f"mientras la tasa de referencia del BCRP está en {fmt_num(pol[1], 2)} %{pol_since}; al ser un "
+            f"mientras {pol_txt}; al ser un "
             f"promedio sobre saldos, la TAMN también refleja la composición de la cartera.")
 
     # ---- 5. Salario mínimo en USD y real

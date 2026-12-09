@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Liquidez del sistema financiero</title>
+<meta name="claude:search" content="Tablero de liquidez y fondeo del sistema financiero peruano con datos de la SBS: ratios de liquidez, LCR, NSFR, depósitos, adeudos y su concentración, por subsistema y entidad. Diseño sobrio en azul y gris, con tema claro y oscuro.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -1909,9 +1910,11 @@ TABS.forEach((t, k) => {
     put('ex-rfne', '<b>Ejemplo.</b> En ' + mLabel(MONTHS[j]) + ', la banca múltiple tenía S/ ' + mm(fd) + ' mil millones de financiación estable disponible y necesitaba S/ ' + mm(fr) +
       ' mil millones: ' + mm(fd) + ' ÷ ' + mm(fr) + ' = <b>' + pct(100 * fd / fr) + '</b> (' + fx(fd / fr, 2) + ' veces, como lo publica la SBS), ' + (100 * fd / fr >= refOf('rfne', j) ? 'sobre' : 'bajo') + ' el mínimo de ' + pct(refOf('rfne', j), 0) + ' que rige en ese mes para cada entidad.');
   }
-  // Créditos / depósitos de las cajas municipales.
-  const c = get(CM, 'cr', L), d = depOf(CM, L);
-  if (c && d) put('ex-cd', '<b>Ejemplo.</b> En ' + ml + ', las cajas municipales tenían S/ ' + mm(c) + ' mil millones en créditos directos y S/ ' + mm(d) + ' mil millones en depósitos: ' +
+  // Créditos / depósitos de las cajas municipales, en su último mes publicado: las cajas publican un mes
+  // después que la banca y, si L es el mes de la banca, el ejemplo desaparecía (2026-12-01).
+  const jc = lastQ(CM, L, 'cr', 3);
+  const c = jc == null ? null : get(CM, 'cr', jc), d = jc == null ? null : depOf(CM, jc);
+  if (c && d) put('ex-cd', '<b>Ejemplo.</b> En ' + mLabel(MONTHS[jc]) + ', las cajas municipales tenían S/ ' + mm(c) + ' mil millones en créditos directos y S/ ' + mm(d) + ' mil millones en depósitos: ' +
     mm(c) + ' ÷ ' + mm(d) + ' = <b>' + pct(100 * c / d) + '</b>. ' + (c > d ? 'Prestan más de lo que captan en depósitos: la diferencia se financia con otras fuentes, como adeudos y patrimonio.' : 'Sus depósitos alcanzan para financiar todos sus créditos.'));
   // Dolarización de la banca.
   const me = get(BM, 'dme', L), db = depOf(BM, L);

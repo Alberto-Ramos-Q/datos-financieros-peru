@@ -524,7 +524,9 @@ def block_politica(exp: pd.Series | None, ref: pd.Series | None, band: dict, dec
         elif len(chg):
             cts = chg.index[-1]
             before = ref.loc[:cts].iloc[-2]
-            out.append(f"La tasa de referencia del BCRP se mantiene en {pct(v)} desde {mlong(cts)}, cuando "
+            # 2026-12-09: con una decisión posterior al último dato mensual, «se mantiene» era falso.
+            verb = "se mantuvo" if decision_pendiente(dec, ref) else "se mantiene"
+            out.append(f"La tasa de referencia del BCRP {verb} en {pct(v)} desde {mlong(cts)}, cuando "
                        f"{'subió' if v > before else 'bajó'} desde {pct(before)}; último dato: {mlong(ts)}.")
         else:
             out.append(f"La tasa de referencia del BCRP está en {pct(v)} en {mlong(ts)}, sin cambios en toda la serie.")

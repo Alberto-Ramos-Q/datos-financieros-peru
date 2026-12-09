@@ -49,6 +49,13 @@ LEVEL_CHART_START = "2018-10-01"               # primer promedio de 4T con datos
 MIN_PRE_QUARTERS = 8                           # al menos 2 años para el promedio prepandemia
 MIN_CORR_OBS = 12
 MONTHLY_WINDOW = 36                            # meses del gráfico de ciclo mensual
+# 2026-11-23 (decisión del usuario): el trimestre de comparación es el más reciente que el Perú
+# comparte con al menos el 75 % de los otros países de América Latina, la misma regla del bloque de
+# crédito. Antes era el último del Perú, y en cuanto el Perú publicaba un trimestre nuevo la mediana
+# y el puesto quedaban con 2 o 3 países.
+REF_SHARE = 0.75
+REF_TXT = (f"el último trimestre que publicaron el Perú y al menos el {REF_SHARE:.0%} "
+           "de los otros países de América Latina").replace("%", " %")
 EXCLUDED_REGIMES = ("intervencion_indec",)     # marcas que invalidan la observación
 
 FUENTE_TRIM = ("Cuentas nacionales trimestrales de los bancos centrales e institutos de "
@@ -206,6 +213,19 @@ def _ordered(countries) -> list[str]:
     return [c for c in COUNTRIES if c in set(countries)]
 
 
+def _common_quarter(frame: pd.DataFrame, share: float = REF_SHARE) -> pd.Timestamp:
+    """Trimestre más reciente del Perú con dato en al menos `share` de los otros países de
+    América Latina que tienen la serie. Si ninguno cumple, el último del Perú."""
+    per = frame[FOCUS].dropna()
+    peers = [c for c in frame.columns
+             if c in REGION and c != FOCUS and frame[c].notna().any()]
+    for q in reversed(per.index):
+        n = sum(1 for c in peers if pd.notna(frame.at[q, c]))
+        if peers and n >= share * len(peers):
+            return q
+    return per.index[-1]
+
+
 # --- Cálculos -------------------------------------------------------------------------------
 def build(comparable_dir: Path) -> dict:
     obs, series = load(Path(comparable_dir))
@@ -227,11 +247,12 @@ def build(comparable_dir: Path) -> dict:
     monthly = _wide(obs, "actividad_mensual_var_a", m_countries, drop_flagged=False)
     desest = _wide(obs, "pbi_desest_indice", COUNTRIES, drop_flagged=False)
 
-    # 1) Trimestre de referencia = último del Perú. Todos los países se comparan en ese mismo
+    # 1) Trimestre de referencia = el más reciente que el Perú comparte con al menos el 75 % de
+    #    los otros países de América Latina (REF_SHARE). Todos los países se comparan en ese mismo
     #    trimestre; si un país no lo publicó, se usa su último dato anterior, con su fecha.
     last = {c: (growth[c].dropna().index[-1], growth[c].dropna().iloc[-1])
             for c in growth.columns if growth[c].notna().any()}
-    ref_q = last[FOCUS][0]
+    ref_q = _common_quarter(growth)
     at_ref = {}
     for c in growth.columns:
         s = growth[c].dropna()
@@ -260,7 +281,7 @@ def build(comparable_dir: Path) -> dict:
         s = level[c].dropna()
         full = s.asfreq("QS")
         lvl4[c] = full.rolling(4, min_periods=4).mean().reindex(level.index)
-    ref_l = lvl4[FOCUS].dropna().index[-1]
+    ref_l = _common_quarter(lvl4)
     lvl_ref = {}
     for c in lvl4.columns:
         s = lvl4[c].dropna()
@@ -303,12 +324,14 @@ def build(comparable_dir: Path) -> dict:
             ecu_gap = (gap.max(), gap.idxmax())
 
     # --- Comparación regional (regla común: solo América Latina, sin el Perú, mismo trimestre)
-    per_q, per_g = last[FOCUS]
+    per_q, per_g = last[FOCUS]                 # último dato del Perú (puede ser posterior a ref_q)
+    per_ref_g = float(growth.at[ref_q, FOCUS])  # el Perú en el trimestre de comparación
+    early = [c for c in REGION if c != FOCUS and c in last and last[c][0] >= per_q]
     others_ref = {c: v for c, (d, v) in at_ref.items()
                   if c in REGION and c != FOCUS and d == ref_q}
     n_others = len(others_ref)
     median_others = float(np.median(list(others_ref.values()))) if others_ref else float("nan")
-    rank = 1 + sum(v > per_g for v in others_ref.values())
+    rank = 1 + sum(v > per_ref_g for v in others_ref.values())
     n_rank = n_others + 1
     per_post = post.get(FOCUS)
     per_pre = pre.get(FOCUS)
@@ -321,7 +344,10 @@ def build(comparable_dir: Path) -> dict:
         {"lab": "Mediana de la región", "val": median_others, "fmt": "pct1", "unit": "%",
          "sub": f"los otros {n_others} países de la región, {qlabel(ref_q)}", "fecha": iso(ref_q)},
         {"lab": "Puesto del Perú en la región", "val": float(rank), "fmt": "num0",
-         "unit": f"de {n_rank}", "sub": f"crecimiento a/a, {qlabel(ref_q)}", "fecha": iso(ref_q)},
+         "unit": f"de {n_rank}",
+         "sub": f"crecimiento a/a, {qlabel(ref_q)}"
+                + (f" (Perú: {num(per_ref_g)} %)" if per_q != ref_q else ""),
+         "fecha": iso(ref_q)},
     ]
     if per_post:
         kpis.append({"lab": "Crecimiento promedio desde 2022", "val": float(per_post[0]),
@@ -372,7 +398,7 @@ def build(comparable_dir: Path) -> dict:
         {
             "id": "crec_ultimo",
             "titulo": f"Crecimiento del PBI real en {qlabel(ref_q)}",
-            "subtitulo": f"Variación % a/a; {qlabel(ref_q)}, último trimestre publicado por el Perú",
+            "subtitulo": f"Variación % a/a; {qlabel(ref_q)}, {REF_TXT}",
             "tipo": "barras_h", "unidad": "%",
             "series": bar_series(at_ref),
             "nota": " ".join(["Variación calculada desde el nivel original (sin desestacionalizar) "
@@ -470,8 +496,7 @@ def build(comparable_dir: Path) -> dict:
                          "Diferencia (pp)", "Nivel 2019=100 (prom. 4T)"],
             "filas": filas,
             "nota": " ".join([
-                f"Todos los países se comparan en {qlabel(ref_q)}, el último trimestre publicado "
-                "por el Perú.", *notes_q,
+                f"Todos los países se comparan en {qlabel(ref_q)}, {REF_TXT}.", *notes_q,
                 "Promedios de las variaciones a/a trimestrales. Cuando la serie oficial empieza "
                 "después de 2015, o hay trimestres con estadísticas intervenidas, el promedio "
                 "2015-2019 cubre solo el periodo indicado. La diferencia se calcula antes de "
@@ -497,9 +522,14 @@ def build(comparable_dir: Path) -> dict:
 
     # --- Resumen (todas las cifras salen de los datos) ---------------------------------------
     resumen = [
-        f"En {qlabel(per_q)} el PBI real del Perú creció {num(per_g)} % a/a, frente a una mediana "
-        f"de {num(median_others)} % en los otros {n_others} países de la región "
+        f"En {qlabel(ref_q)} el PBI real del Perú creció {num(per_ref_g)} % a/a, frente a una "
+        f"mediana de {num(median_others)} % en los otros {n_others} países de la región "
         f"(puesto {rank} de {n_rank})."
+        + (f" En {qlabel(per_q)} creció {num(per_g)} %; de los otros países de la región, "
+           + (f"solo {join_es([NAMES[c] for c in early])} "
+              f"{'publicó' if len(early) == 1 else 'publicaron'} ese trimestre."
+              if early else "ninguno publicó aún ese trimestre.")
+           if per_q != ref_q else "")
     ]
     if per_post and per_pre:
         post_reg = [v[0] for c, v in post.items()
@@ -559,7 +589,7 @@ def build(comparable_dir: Path) -> dict:
     ]
     if behind or ahead:
         advertencias.append(
-            f"El bloque compara {qlabel(ref_q)}, el último trimestre publicado por el Perú. "
+            f"El bloque compara {qlabel(ref_q)}, {REF_TXT}. "
             + " ".join(notes_q)
             + (" Se muestra el último dato publicado de cada país con su fecha." if behind else "")
         )

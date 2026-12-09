@@ -4,8 +4,8 @@ Datos públicos del **sistema financiero peruano (SBS)**, de la **macroeconomía
 (MEF)** y de la **pobreza por departamento (INEI)**, listos para usar: tablas limpias, el código que las descarga y
 procesa desde la fuente oficial, y tableros para explorarlas.
 
-**Corte de los datos:** Boletín Estadístico de la SBS a set-2026 · tasas activas y clasificaciones a
-nov-2026 · deudores SF-2103 a jun-2026 · series del BCRP descargadas el 16 de noviembre de 2026.
+**Corte de los datos:** Boletín Estadístico de la SBS a oct-2026 · tasas activas y clasificaciones a
+nov-2026 · deudores SF-2103 a set-2026 · series del BCRP descargadas el 7 de diciembre de 2026.
 
 ## Tres formas de usarlo
 

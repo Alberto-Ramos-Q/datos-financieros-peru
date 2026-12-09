@@ -276,6 +276,14 @@ def build(ctx: dict) -> dict | None:
                    ref_changes=int((rs.loc[a:].diff().fillna(0) != 0).sum()))
         unchanged = rs[rs != rs.iloc[-1]]
         pol["ref_since"] = mk(unchanged.index.max() + pd.DateOffset(months=1)) if not unchanged.empty else None
+        # 2026-12-09: decisión del BCRP que la serie mensual aún no trae (config/decision_bcrp.json): sin ella,
+        # el texto decía «está en 4.25% … y no ha cambiado» después del alza del 12-nov.
+        dfile = Path(__file__).resolve().parents[2] / "config" / "decision_bcrp.json"
+        if dfile.exists():
+            dec = json.loads(dfile.read_text(encoding="utf-8"))
+            dmes = pd.Timestamp(dec["fecha"]).to_period("M").to_timestamp()
+            if not (rs.index[-1] >= dmes and abs(rs.iloc[-1] - dec["tasa"]) < 1e-9) and dec["tasa"] != dec["antes"]:
+                pol["dec"] = {"fecha": dec["fecha"], "antes": dec["antes"], "tasa": dec["tasa"]}
     if exp is not None:
         es = exp.dropna()
         pol.update(exp_now=rnd(es.iloc[-1]), exp_m=mk(es.index[-1]), exp_start=rnd(exp.get(a - pd.DateOffset(months=1))))

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Transmisión de la política monetaria en el Perú</title>
+<meta name="claude:search" content="Tablero de la transmisión de la política monetaria en el Perú: cómo pasan los cambios de la tasa de referencia del BCRP a las tasas de mercado, depósitos, bonos y crédito en soles y dólares, con comparación regional. Incluye una guía sobre canales, rezagos y dolarización. Diseño sobrio en azul y gris, con tema claro y oscuro.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -1300,7 +1301,7 @@ function hbarChart(box, items, cfg) {
   items.forEach((it, j) => {
     const yy = top + j * rowH, row = svgEl('g', {class: 'row', opacity: it.op || 1}, svg);
     if (it.head) { svgEl('text', {x: 4, y: yy + rowH / 2 + 8, class: 'hhead'}, row).textContent = it.head; return; }
-    svgEl('text', {x: labW, y: yy + rowH / 2 + 4, 'text-anchor': 'end', class: 'dlbl' + (it.sel ? ' dval' : '')}, row).textContent = trunc(it.label, narrow ? 18 : 36);
+    svgEl('text', {x: labW, y: yy + rowH / 2 + 4, 'text-anchor': 'end', class: 'dlbl' + (it.sel ? ' dval' : '')}, row).textContent = trunc(it.label, narrow ? (cfg.truncN || 18) : 36);
     if (it.v != null) {
       const a = x(0), b = x(it.v), w = Math.abs(b - a);
       if (w >= 0.5) svgEl('rect', {x: Math.min(a, b), y: yy + 5, width: w, height: rowH - 10, rx: 2, fill: it.color || 'var(--s1)'}, row);
@@ -2376,7 +2377,10 @@ function renderRegr() {
   document.getElementById('regr-title').textContent = 'Tasa real ex ante, ' + (ms.length === 1 ? mLabel(ms[0]) : 'último dato de cada país');
   hbarChart(document.getElementById('ch-regr'), cs.map(c => ({label: c.name + (ms.length > 1 ? ' (' + mShort(c.real_last.m) + ')' : ''),
     v: c.real_last.v, color: 'var(--s1)', extra: [{value: mLabel(c.real_last.m), label: 'último dato'}]})),
-    {fmt: v => pct(v), tickFmt: pctTick, labW: 150, vLabel: 'tasa real ex ante', aria: 'Tasa real ex ante por país, último dato'});
+    // Con meses distintos la etiqueta lleva el mes («Colombia (nov‑2026)»): en el panel angosto se cortaba a 18
+    // caracteres (2026-12-01). Más ancho y más caracteres solo en este gráfico.
+    {fmt: v => pct(v), tickFmt: pctTick, labW: 150, labWn: ms.length > 1 ? 140 : 118, truncN: ms.length > 1 ? 24 : 18,
+     vLabel: 'tasa real ex ante', aria: 'Tasa real ex ante por país, último dato'});
   const per = rcBy.PER, notes = [];
   if (per && per.real_last && !USO_OK.has(per.uso_real)) notes.push(`El Perú no entra en esta comparación: la encuesta del BCRP no pregunta directamente por los próximos 12 meses y la expectativa se interpola entre el año en curso y el siguiente (BCRP, Notas de Estudios 53-2024). Por eso su nivel se compara con cautela y aquí se usa solo para ver tendencias. Con esta fórmula, su tasa real es ${pct(per.real_last.v)} (${mLabel(per.real_last.m)}).`);
   if (rcBy.USA) notes.push('EE. UU. tampoco: su expectativa de inflación es una encuesta a hogares, que no se compara en niveles con las encuestas a analistas.');
@@ -2700,7 +2704,13 @@ document.querySelectorAll('.toc a').forEach(a => a.addEventListener('click', e =
 (function ledeAndFoot() {
   const r = K.ref;
   let t = 'Cómo pasan los cambios de la tasa de referencia del BCRP a las tasas del mercado, a los depósitos, a los bonos y al crédito en soles y en dólares, y cómo se compara el Perú con la región. ';
-  if (r.last_move_m) {
+  const dp = D.decision && D.decision.pendiente ? D.decision : null;
+  if (dp) {
+    // 2026-12-09: con una decisión que la serie mensual aún no recoge, «está en 4.25% desde set 2025» era falso.
+    const pk = r.peak ? `, ${app(dp.tasa - r.peak.v)} ${dp.tasa < r.peak.v ? 'por debajo de su pico' : 'por encima de su mínimo'} de ${pct(r.peak.v)} (${mLabel(r.peak.m)})` : '';
+    t += `La tasa de referencia está en ${pct(dp.tasa)} desde la decisión del ${dLabel(dp.fecha)} (antes, ${pct(dp.antes)}` +
+      (r.last_move_m ? ` desde ${mLabel(r.last_move_m)}` : '') + `)${pk}. `;
+  } else if (r.last_move_m) {
     t += `La tasa de referencia está en ${pct(r.v)} desde ${mLabel(r.last_move_m)}`;
     if (r.peak) t += `, ${app(r.v - r.peak.v)} ${r.v < r.peak.v ? 'por debajo de su pico' : 'por encima de su mínimo'} de ${pct(r.peak.v)} (${mLabel(r.peak.m)})`;
     t += '. ';

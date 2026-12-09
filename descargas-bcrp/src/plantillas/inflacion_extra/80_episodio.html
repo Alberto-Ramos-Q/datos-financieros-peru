@@ -230,8 +230,13 @@
     if (P.ref_now != null) {
       const starts = A.eps.filter(e => e.ref0 != null).slice().sort((p, q) => p.start < q.start ? -1 : 1)
         .map(e => `${pct(e.ref0)} antes ${e.now ? 'del episodio actual' : 'del de ' + e.label}`);
-      htmlEl('p', {text: `La tasa de referencia está en ${pct(P.ref_now)}` + (P.ref_since ? ` desde ${mLabel(P.ref_since)}` : '') +
-        (P.ref_changes === 0 ? ' y no ha cambiado desde que la inflación salió del rango. ' : `; cambió ${plural(P.ref_changes, 'vez', 'veces')} desde que la inflación salió del rango. `) +
+      // 2026-12-09: si hay una decisión que la serie mensual aún no trae (P.dec), se cuenta con ella.
+      const D2 = P.dec, nch = P.ref_changes + (D2 ? 1 : 0);
+      htmlEl('p', {text: (D2
+          ? `La tasa de referencia está en ${pct(D2.tasa)} desde la decisión del ${dLabel(D2.fecha)}, cuando ${D2.tasa > D2.antes ? 'subió' : 'bajó'} desde ${pct(D2.antes)}` +
+            (nch === 1 ? ': es su primer cambio desde que la inflación salió del rango (la serie mensual del BCRP, que usan los gráficos, aún no incluye ese mes). ' : `; cambió ${plural(nch, 'vez', 'veces')} desde que la inflación salió del rango. `)
+          : `La tasa de referencia está en ${pct(P.ref_now)}` + (P.ref_since ? ` desde ${mLabel(P.ref_since)}` : '') +
+            (P.ref_changes === 0 ? ' y no ha cambiado desde que la inflación salió del rango. ' : `; cambió ${plural(P.ref_changes, 'vez', 'veces')} desde que la inflación salió del rango. `)) +
         (starts.length > 1 ? `Cada episodio partió de un nivel distinto de la tasa: ${lst(starts)} (en el mes previo a la salida del rango; ver el contexto de cada uno en «Qué está pasando»).` : '')}, box);
     }
     const parts = [];
