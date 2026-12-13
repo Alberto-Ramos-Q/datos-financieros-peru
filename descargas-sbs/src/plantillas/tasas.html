@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tasas de interés activas</title>
-<meta name="claude:search" content="Tablero de tasas de interés activas del sistema financiero peruano con datos de la SBS: tasas por tipo de crédito, subsistema y entidad, y su relación con la tasa máxima. Diseño sobrio en azul y gris, con tema claro y oscuro.">
+<title>Tasas de interés activas y pasivas</title>
+<meta name="claude:search" content="Tablero de tasas de interés activas y pasivas del sistema financiero peruano con datos de la SBS: tasas por tipo de crédito, por tipo de depósito, subsistema y entidad, y su relación con la tasa máxima y la tasa de referencia del BCRP. Diseño sobrio en azul y gris, con tema claro y oscuro.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
@@ -86,6 +86,8 @@ select.btn { padding: 4px 6px; background: var(--surface); color: var(--ink); ma
 .sq { width: 14px; height: 10px; border-radius: 2px; display: inline-block; flex: none; }
 .vref { width: 2px; height: 12px; display: inline-block; background: repeating-linear-gradient(180deg, var(--ink2) 0 3px, transparent 3px 5px); }
 .vref.cap { background: repeating-linear-gradient(180deg, var(--cap) 0 4px, transparent 4px 6px); }
+.vref.ref { width: 3px; border-radius: 2px; background: repeating-linear-gradient(180deg, var(--ink2) 0 2.5px, transparent 2.5px 5px); }
+.ln.refdash { background: repeating-linear-gradient(90deg, var(--ink2) 0 2px, transparent 2px 5px) !important; height: 2px; }
 .chart { position: relative; width: 100%; }
 .chart svg { display: block; width: 100%; overflow: visible; }
 .note { color: var(--muted); font-size: 12.5px; margin: 8px 0 0; }
@@ -143,6 +145,7 @@ td.lft { text-align: left; white-space: normal; min-width: 180px; }
 .dlbl { font-size: 12px; fill: var(--ink2); }
 .dval { font-weight: 600; fill: var(--ink); }
 .caplbl { font-size: 11.5px; fill: var(--bad); font-weight: 600; }
+.reflbl { font-size: 11.5px; fill: var(--ink2); font-weight: 600; }
 .hit { fill: transparent; cursor: crosshair; outline: none; }
 .hit:focus-visible { stroke: var(--ink2); stroke-width: 1; }
 
@@ -217,15 +220,16 @@ footer p { margin: 4px 0; max-width: 90ch; }
   <div class="top">
     <div>
       <p class="eyebrow">Sistema financiero peruano · Boletín Estadístico de la SBS</p>
-      <h1>Tasas de interés activas del sistema financiero</h1>
+      <h1>Tasas de interés activas y pasivas del sistema financiero</h1>
     </div>
     <span class="theme" role="group" aria-label="Tema"><button type="button" data-theme-set="light">Claro</button><button type="button" data-theme-set="dark">Oscuro</button></span>
   </div>
-  <p class="lede" id="lede">Cuánto cobran los bancos, financieras, cajas municipales, cajas rurales y empresas de créditos del Perú por sus préstamos en soles, por tipo de crédito, producto y entidad, mes a mes.</p>
+  <p class="lede" id="lede">Cuánto cobran los bancos, financieras, cajas municipales, cajas rurales y empresas de créditos del Perú por sus préstamos en soles, y cuánto pagan por los depósitos, mes a mes.</p>
 
   <div class="tabs" role="tablist" aria-label="Secciones">
     <button type="button" role="tab" id="tabbtn-tipos" aria-controls="tab-tipos" aria-selected="true">Por tipo de crédito</button>
     <button type="button" role="tab" id="tabbtn-entidades" aria-controls="tab-entidades" aria-selected="false" tabindex="-1">Entidades</button>
+    <button type="button" role="tab" id="tabbtn-pasivas" aria-controls="tab-pasivas" aria-selected="false" tabindex="-1">Tasas pasivas</button>
     <button type="button" role="tab" id="tabbtn-metodologia" aria-controls="tab-metodologia" aria-selected="false" tabindex="-1">Cómo leer los datos</button>
   </div>
 
@@ -374,6 +378,113 @@ footer p { margin: 4px 0; max-width: 90ch; }
     </figure>
   </div>
 
+  <!-- ===================== Tasas pasivas ===================== -->
+  <div id="tab-pasivas" role="tabpanel" aria-labelledby="tabbtn-pasivas" hidden>
+    <div class="filters" role="group" aria-label="Filtros de tasas pasivas">
+      <div class="f"><label for="p-dep">Depósito</label><select class="btn" id="p-dep"></select></div>
+      <div class="f"><label for="p-mes">Mes</label><select class="btn" id="p-mes"></select></div>
+      <div class="f"><span class="lab" id="lab-prange">Periodo de los gráficos</span><div class="seg" id="p-range" role="group" aria-labelledby="lab-prange"></div></div>
+    </div>
+
+    <div class="section-title">Comparación entre subsistemas</div>
+    <figure class="card" id="card-pascmp">
+      <div class="card-head">
+        <div>
+          <h2 id="pascmp-title">Tasa pasiva promedio por tipo de depósito y subsistema</h2>
+          <p id="pascmp-desc"></p>
+        </div>
+        <div class="card-tools">
+          <span class="seg" id="p-grp" role="group" aria-label="Cuadro"></span>
+          <button class="btn" data-table="pascmp">Ver tabla</button>
+        </div>
+      </div>
+      <div class="legend" id="pascmp-legend"></div>
+      <div class="chart" id="ch-pascmp"></div>
+      <p class="note" id="pascmp-note"></p>
+      <div class="table-wrap" id="tb-pascmp" hidden></div>
+    </figure>
+
+    <figure class="card" id="card-pasevo">
+      <div class="card-head">
+        <div>
+          <h2 id="pasevo-title">Tasa pasiva promedio por subsistema</h2>
+          <p id="pasevo-desc"></p>
+        </div>
+        <button class="btn" data-table="pasevo">Ver tabla</button>
+      </div>
+      <div class="legend" id="pasevo-legend"></div>
+      <div class="chart" id="ch-pasevo"></div>
+      <p class="note" id="pasevo-note"></p>
+      <div class="table-wrap" id="tb-pasevo" hidden></div>
+    </figure>
+
+    <div class="section-title">Entidades</div>
+    <div class="filters" style="margin-top:12px" role="group" aria-label="Subsistema de las entidades">
+      <div class="f"><span class="lab" id="lab-psub">Subsistema</span><div class="seg" id="p-sub" role="group" aria-labelledby="lab-psub"></div></div>
+    </div>
+
+    <figure class="card" id="card-pasrank">
+      <div class="card-head">
+        <div>
+          <h2 id="pasrank-title">Tasa pasiva por entidad</h2>
+          <p id="pasrank-desc"></p>
+        </div>
+        <button class="btn" data-table="pasrank">Ver tabla</button>
+      </div>
+      <div class="legend" id="pasrank-legend"></div>
+      <div class="chart" id="ch-pasrank"></div>
+      <p class="note" id="pasrank-note"></p>
+      <div class="table-wrap" id="tb-pasrank" hidden></div>
+    </figure>
+
+    <figure class="card" id="card-pasdisp">
+      <div class="card-head">
+        <div>
+          <h2 id="pasdisp-title">Cuánto difieren las entidades</h2>
+          <p id="pasdisp-desc"></p>
+        </div>
+        <button class="btn" data-table="pasdisp">Ver tabla</button>
+      </div>
+      <div class="legend" id="pasdisp-legend"></div>
+      <div class="chart" id="ch-pasdisp"></div>
+      <p class="note" id="pasdisp-note"></p>
+      <div class="table-wrap" id="tb-pasdisp" hidden></div>
+    </figure>
+
+    <figure class="card" id="card-pasent">
+      <div class="card-head">
+        <div>
+          <h2 id="pasent-title">Detalle de la entidad</h2>
+          <p id="pasent-desc"></p>
+        </div>
+        <div class="card-tools">
+          <label class="note" for="p-ent" style="margin:0">Entidad</label>
+          <select class="btn" id="p-ent"></select>
+          <button class="btn" data-table="pasent">Ver tabla</button>
+        </div>
+      </div>
+      <div class="ent-stats" id="pasent-stats"></div>
+      <div class="legend" id="pasent-legend"></div>
+      <div class="chart" id="ch-pasent"></div>
+      <p class="note" id="pasent-note"></p>
+      <div class="table-wrap" id="tb-pasent" hidden></div>
+    </figure>
+
+    <figure class="card" id="card-pasentp">
+      <div class="card-head">
+        <div>
+          <h2 id="pasentp-title">Depósitos de la entidad frente a su subsistema</h2>
+          <p id="pasentp-desc"></p>
+        </div>
+        <button class="btn" data-table="pasentp">Ver tabla</button>
+      </div>
+      <div class="legend" id="pasentp-legend"></div>
+      <div class="chart" id="ch-pasentp"></div>
+      <p class="note" id="pasentp-note"></p>
+      <div class="table-wrap" id="tb-pasentp" hidden></div>
+    </figure>
+  </div>
+
   <!-- ===================== Metodología ===================== -->
   <div id="tab-metodologia" role="tabpanel" aria-labelledby="tabbtn-metodologia" hidden>
     <div class="edu">
@@ -473,8 +584,42 @@ footer p { margin: 4px 0; max-width: 90ch; }
         </ul>
       </section>
 
+      <section id="pasivas">
+        <h2>Tasas pasivas</h2>
+        <p>Una tasa <b>pasiva</b> es la que la entidad paga por el dinero que recibe en depósito: el porcentaje anual que gana quien deposita. Se llama pasiva porque los depósitos son una obligación de la entidad con el público y están en el pasivo de su balance.</p>
+        <h3>Qué publica la SBS</h3>
+        <p>La SBS publica, para la banca múltiple, las empresas financieras, las cajas municipales y las cajas rurales, el cuadro «Tasas pasivas anuales de las operaciones en moneda nacional» por tipo de depósito. Tiene una fila por entidad y una última fila, «Promedio», para todo el subsistema. Como en las tasas activas, su nota dice que se elabora con la información del Reporte N° 6 y que «las tasas de interés tienen carácter referencial». Las empresas de créditos no captan depósitos del público y no tienen este cuadro.</p>
+        <p>También como en las activas, el título habla de las operaciones «realizadas» en los últimos 30 días útiles (banca y financieras) o durante el mes (cajas municipales y rurales): son tasas de las operaciones del periodo, no del saldo de todos los depósitos. El cuadro tiene dos partes:</p>
+        <dl class="defs">
+          <dt>Depósitos de ahorro</dt><dd>Cuentas de las que el titular puede retirar su dinero en cualquier momento.</dd>
+          <dt>Depósitos a plazo</dt><dd>Depósitos pactados por un plazo fijo. La SBS publica la tasa por tramo de plazo (hasta 30 días, de 31 a 90, de 91 a 180, de 181 a 360 y a más de 360 días) y la del total de los depósitos a plazo.</dd>
+          <dt>Depósitos CTS</dt><dd>Depósitos de la Compensación por Tiempo de Servicios, que el empleador abona para el trabajador en la entidad que este elige. El trabajador solo puede retirarlos en los casos que permite la ley.</dd>
+          <dt>Plazo por tipo de cliente</dt><dd>La segunda parte del cuadro separa los depósitos a plazo de personas naturales y de personas jurídicas (empresas e instituciones), por los mismos tramos.</dd>
+        </dl>
+        <h3>El promedio del subsistema</h3>
+        <p>La SBS tampoco explica aquí cómo calcula la fila «Promedio». De <span data-v="pAvgN"></span> celdas con dos o más entidades, solo el <span data-v="pAvgSimple"></span> coincide con el promedio simple de las entidades y el <span data-v="pAvgIn"></span> queda entre la tasa más baja y la más alta. Es coherente con un promedio ponderado por montos, pero es una inferencia. Por eso este tablero tampoco calcula un promedio del sistema para las tasas pasivas.</p>
+        <h3>Tasas muy bajas y tramos sin tasa</h3>
+        <p>Algunas entidades figuran con tasas muy bajas en un tramo (por ejemplo, 0.01% anual) o con «-» (sin tasa) en tramos que casi no usan. Una tasa de un tramo poco usado puede venir de pocas operaciones, y la SBS no publica cuántas son ni su monto. El tablero muestra todas las tasas publicadas, sin quitar ninguna. Para comparar entidades conviene mirar los depósitos más usados (ahorro, plazo total y CTS) junto con el tamaño de la entidad, que el ranking muestra a la derecha (depósitos totales en soles y dólares, del Boletín Estadístico de la SBS).</p>
+        <h3>Errores de origen</h3>
+        <p id="p-errs"></p>
+        <h3>La tasa de referencia del BCRP</h3>
+        <p>Los gráficos de las tasas pasivas muestran, como referencia, la tasa de referencia de la política monetaria del BCRP (línea gris punteada), con el valor vigente el último día de cada mes. Sirve para ver si las tasas de los depósitos acompañan los cambios de la política monetaria; este tablero no mide ese traspaso.</p>
+        <h3>Qué no se muestra</h3>
+        <ul>
+          <li><b>Diferencial entre tasa activa y pasiva.</b> La SBS no publica una tasa activa total por subsistema, solo por tipo de crédito, así que cualquier resta dependería del tipo de crédito elegido. El BCRP publica para la banca la TAMN y la TIPMN (tasas activa y pasiva promedio en soles).</li>
+          <li><b>Moneda extranjera.</b> La SBS publica el mismo cuadro en dólares; este tablero es solo en soles.</li>
+          <li><b>Tramos del BCRP.</b> Las tasas pasivas por plazo que publica el BCRP para la banca agrupan de 31 a 180 días en un solo tramo. No se mezclan con las de la SBS.</li>
+          <li><b>TREA.</b> Para comparar depósitos, las entidades informan a sus clientes la tasa de rendimiento efectivo anual (TREA), que considera también las comisiones y los gastos. El cuadro de la SBS publica tasas de interés y no dice que sean TREA.</li>
+        </ul>
+        <h3>Cobertura de las tasas pasivas</h3>
+        <div class="table-wrap">
+          <table id="tb-pcov"></table>
+        </div>
+        <p style="margin-top:12px">Las series empiezan en octubre de 2015 (cajas municipales y rurales) y noviembre de 2015 (banca y financieras), igual que las activas: la consulta del sitio de la SBS no devuelve el cuadro en meses anteriores. El último mes con los cuatro subsistemas es <span data-v="pAllHasta"></span>; los depósitos totales del ranking llegan a <span data-v="pDepTo"></span>.</p>
+      </section>
+
       <section id="cobertura">
-        <h2>Cobertura de los datos</h2>
+        <h2>Cobertura de las tasas activas</h2>
         <div class="table-wrap">
           <table id="tb-cov"></table>
         </div>
@@ -510,6 +655,9 @@ footer p { margin: 4px 0; max-width: 90ch; }
         <h2>Fuentes</h2>
         <ul class="srcs">
           <li>SBS, «Tasas activas anuales de las operaciones en moneda nacional» por tipo de crédito y empresa: banca múltiple, empresas financieras, cajas municipales, cajas rurales y empresas de créditos (título, notas al pie y columna «Promedio»). <a href="https://www.sbs.gob.pe/app/pp/EstadisticasSAEEPortal/Paginas/TIActivaTipoCreditoEmpresa.aspx?tip=B" target="_blank" rel="noopener">sbs.gob.pe</a></li>
+          <li>SBS, «Tasas pasivas anuales de las operaciones en moneda nacional» por tipo de depósito y empresa: banca múltiple, empresas financieras, cajas municipales y cajas rurales (título, nota al pie y fila «Promedio»). <a href="https://www.sbs.gob.pe/app/pp/EstadisticasSAEEPortal/Paginas/TIPasivaDepositoEmpresa.aspx?tip=B" target="_blank" rel="noopener">sbs.gob.pe</a></li>
+          <li>SBS, Boletín Estadístico: ranking de créditos, depósitos y patrimonio (cuadros B-2332, B-3243, C-1205 y C-2205), para los depósitos totales de cada entidad. <a href="https://www.sbs.gob.pe/app/stats_net/stats/EstadisticaBoletinEstadistico.aspx?p=1" target="_blank" rel="noopener">sbs.gob.pe</a></li>
+          <li>BCRP, tasa de referencia de la política monetaria, serie diaria PD12301MD de BCRPData (valor del último día con dato de cada mes). <a href="https://estadisticas.bcrp.gob.pe/estadisticas/series/diarias/resultados/PD12301MD/html" target="_blank" rel="noopener">estadisticas.bcrp.gob.pe</a></li>
           <li>SBS, Manual de Contabilidad para las Empresas del Sistema Financiero, Reporte N.° 6-D «Tasas de interés activas de operaciones diarias» (formato vigente): operaciones nuevas, tasa efectiva anual ponderada por el monto desembolsado y TCEA en columna aparte. <a href="https://www.sbs.gob.pe/Portals/0/jer/REGUL_SISFIN_BFO/2020/Reporte_6-D.xls" target="_blank" rel="noopener">sbs.gob.pe</a></li>
           <li>SBS, «Metodología para el cálculo de las tasas de interés de índole legal» (2019): tasas sobre saldos y sobre flujos; las cajas y las Edpyme (hoy empresas de créditos) reportan el promedio de las operaciones del mes calendario; las tasas se reportan en términos efectivos anuales; tasa promedio del sistema para créditos de consumo ponderada por montos. <a href="https://intranet2.sbs.gob.pe/estadistica/financiera/2019/Setiembre/TI-0001-se2019.PDF" target="_blank" rel="noopener">sbs.gob.pe</a></li>
           <li>SBS, Boletín Estadístico: créditos directos por tipo y situación (cuadros B-2334, B-3220, C-1228, C-2228 y C-4223), para la mora y el saldo por tipo de crédito. <a href="https://www.sbs.gob.pe/app/stats_net/stats/EstadisticaBoletinEstadistico.aspx?p=1" target="_blank" rel="noopener">sbs.gob.pe</a></li>
@@ -856,7 +1004,7 @@ function lineChart(box, cfg) {
       if (e.v < dom.lo || e.v > dom.hi) continue;
       if (!e.s.isRef) svgEl('circle', {cx: x(e.i), cy: y(e.v), r: 3.5, fill: e.s.color, stroke: 'var(--surface)', 'stroke-width': 2}, svg);
       const t = svgEl('text', {x: m.l + pw + 10, y: Math.min(m.t + ph + 10, e.y) + 4, class: 'dlbl'}, svg);
-      svgEl('tspan', {class: e.s.isRef ? 'caplbl' : 'dval'}, t).textContent = fmt(e.v);
+      svgEl('tspan', {class: e.s.isRef ? (e.s.lblCls || 'caplbl') : 'dval'}, t).textContent = fmt(e.v);
       svgEl('tspan', {}, t).textContent = ' ' + (e.s.short || e.s.label);
     }
   }
@@ -900,7 +1048,7 @@ function dotPlot(box, cfg) {
   const narrow = W < 600, rowH = 30, top = 24;
   const labW = narrow ? 128 : (cfg.labW || 210), rightW = cfg.right ? (narrow ? 58 : (cfg.rightW || 120)) : 12;
   const x0 = labW + 12, x1 = W - rightW - 8, H = top + rows.length * rowH + 8;
-  const all = rows.flatMap(r => r.vals.map(v => v.v).concat(r.cap != null ? [r.cap] : [])).filter(v => v != null);
+  const all = rows.flatMap(r => r.vals.map(v => v.v).concat(r.cap != null ? [r.cap] : [], r.ref != null ? [r.ref] : [])).filter(v => v != null);
   const cl = cfg.clip || [0, Infinity], clamp = v => Math.max(cl[0], Math.min(cl[1], v));
   const dom = niceDomain(0, Math.max(...all.map(clamp)) * 1.02, narrow ? 3 : 6);
   const x = v => x0 + (clamp(v) - dom.lo) / (dom.hi - dom.lo) * (x1 - x0);
@@ -924,6 +1072,7 @@ function dotPlot(box, cfg) {
       svgEl('line', {x1: x(a), x2: x(b), y1: yc, y2: yc, stroke: 'var(--axis)', 'stroke-width': 2}, gr);
     }
     if (r.cap != null) svgEl('line', {x1: x(r.cap), x2: x(r.cap), y1: yc - 9, y2: yc + 9, stroke: 'var(--cap)', 'stroke-width': 2, 'stroke-dasharray': '3 2'}, gr);
+    if (r.ref != null) svgEl('line', {x1: x(r.ref), x2: x(r.ref), y1: yc - 9, y2: yc + 9, stroke: 'var(--ink2)', 'stroke-width': 2.5, 'stroke-dasharray': '0.1 4.5', 'stroke-linecap': 'round'}, gr);
     for (const v of vs) {
       const out = v.v !== clamp(v.v);
       if (v.hollow || out) svgEl('circle', {cx: x(v.v), cy: yc, r: v.r || 5, fill: 'var(--surface)', stroke: v.color, 'stroke-width': 2}, gr);
@@ -934,6 +1083,7 @@ function dotPlot(box, cfg) {
       const rowsT = r.vals.filter(v => v.v != null || v.why).slice().sort((a, b) => (b.v ?? -1) - (a.v ?? -1))
         .map(v => ({value: v.v == null ? '—' : cfg.fmt(v.v), label: v.label + (v.v == null && v.why ? ': ' + v.why : ''), color: v.color, sq: true}));
       if (r.cap != null) rowsT.push({value: cfg.fmt(r.cap), label: 'Tasa máxima del BCRP', color: 'var(--cap)'});
+      if (r.ref != null) rowsT.push({value: cfg.fmt(r.ref), label: 'Tasa de referencia del BCRP', color: 'var(--ink2)'});
       if (r.extra) rowsT.push(...r.extra);
       showTip(...anchorOf(evt, gr), r.tipTitle || r.label, rowsT);
     };
@@ -1462,11 +1612,11 @@ const TABLES = {
 // muestra el último valor publicado de la columna, con su mes (nunca un hueco).
 const LABEL_IDX = new Map(MONTHS.map((m, i) => [mLabel(m), i]));
 const cellText = c => c && typeof c === 'object' ? c.v : c;
-function lagFill(head, rows) {
-  if (head[0] !== 'Mes' || ALL_LAST >= N - 1) return rows;
+function lagFill(head, rows, last = ALL_LAST) {
+  if (head[0] !== 'Mes' || last >= N - 1) return rows;
   return rows.map(r => {
     const i = LABEL_IDX.get(r[0]);
-    if (!(i > ALL_LAST)) return r;
+    if (!(i > last)) return r;
     return r.map((c, j) => {
       if (j === 0 || cellText(c) !== '—') return c;
       let src = null;
@@ -1491,7 +1641,7 @@ function fillTable(key) {
   const wrap = document.getElementById('tb-' + key);
   wrap.replaceChildren();
   if (key === 'rank') return fillRankTable(wrap);
-  const [head, rows0] = TABLES[key](), rows = lagFill(head, rows0);
+  const [head, rows0] = TABLES[key](), rows = lagFill(head, rows0, key.startsWith('pas') ? P_ALL_LAST : ALL_LAST);
   const t = htmlEl('table', null, wrap), tr = htmlEl('tr', null, htmlEl('thead', null, t)), tb = htmlEl('tbody', null, t);
   head.forEach(h => htmlEl('th', {text: h, scope: 'col'}, tr));
   rows.forEach(r => { const row = htmlEl('tr', null, tb); r.forEach(c => tdCell(c, row)); });
@@ -1579,13 +1729,387 @@ document.getElementById('f-prod').addEventListener('change', e => setProd(e.targ
 })();
 document.getElementById('f-ent').addEventListener('change', e => { state.ent = e.target.value; renderRank(); renderScatter(); renderEnt(); renderEntProd(); for (const key of ['ent', 'entp']) if (!document.getElementById('tb-' + key).hidden) fillTable(key); });
 
+// ====================== Tasas pasivas ======================
+const P = D.pas, PSC = P.scopes, PSUBS = P.subs, PSUB_BY = Object.fromEntries(PSUBS.map(s => [s.k, s]));
+const DEPS = P.deps, DEP_BY = Object.fromEntries(DEPS.map(d => [d.k, d]));
+const P_ALL_LAST = idxOf(P.allHasta), P_LAST = idxOf(P.hasta), P_DEP_LAST = idxOf(P.depTo);
+const P_FIRST = Math.min(...PSUBS.map(s => idxOf(s.from)));
+const DEP_GROUPS = [{id: 'tipo', label: 'Por tipo'}, {id: 'pn', label: 'Personas naturales', title: 'Depósitos a plazo de personas naturales'}, {id: 'pj', label: 'Personas jurídicas', title: 'Depósitos a plazo de personas jurídicas'}];
+const pstate = {dep: 'plazo_total', grp: 'tipo', sub: 'banca-multiple', ent: null};
+const pmi = () => Math.max(P_FIRST, Math.min(state.mi, P_LAST));
+function pcell(sc, f, key, i) {
+  const s = PSC[sc];
+  if (!s || i < 0 || i >= N || !s[f]) return null;
+  const a = s[f][key];
+  if (!a) return null;
+  const j = i - s.a;
+  return j < 0 || j >= a.length ? null : a[j];
+}
+const prate = (sc, d, i) => { const v = pcell(sc, 'R', d, i); return typeof v === 'number' ? v : null; };
+const pIsSI = (sc, d, i) => pcell(sc, 'R', d, i) === 's';
+const pdepo = (sc, i) => pcell(sc, 'K', 'dep', i);
+const refAt = i => i >= 0 && i < N ? P.ref[i] : null;
+const pSubOf = sc => sc.includes('/') ? PSC[sc].s : sc;
+function psubMsg(sub, i) {
+  const S = PSUB_BY[sub];
+  if (i > idxOf(S.to)) return S.l + ': el último mes publicado es ' + mLabel(S.to) + '.';
+  if (i < idxOf(S.from)) return S.l + ': el cuadro empieza en ' + mLabel(S.from) + '.';
+  return null;
+}
+function pWhy(sc, d, i) {
+  const m = psubMsg(pSubOf(sc), i);
+  if (m) return m.replace(/^[^:]+: /, '');
+  if (pIsSI(sc, d, i)) return 'no reportó (s.i.)';
+  if (P.errs.some(e => e.k === sc && e.m === MONTHS[i] && e.deps.includes(d))) return 'error de origen: la SBS publica una tasa imposible (ver «Cómo leer los datos»)';
+  if (sc.includes('/')) { const s = PSC[sc], j = i - s.a; if (!Object.values(s.R).some(a => j >= 0 && j < a.length && a[j] != null)) return 'no figura en el cuadro'; }
+  return 'sin tasa («-»)';
+}
+const depTitle = d => DEP_BY[d].l;
+const depLower = d => { const l = DEP_BY[d].l; return l.charAt(0).toLowerCase() + l.slice(1); };
+// Rótulo de fila: en el cuadro 1 los tramos van sangrados bajo «Depósitos a plazo (total)».
+const isTramo = x => x.g === 'tipo' && x.k.startsWith('plazo_') && x.k !== 'plazo_total';
+const depRow = d => { const x = DEP_BY[d]; return x.g === 'tipo' ? {label: isTramo(x) ? 'Plazo ' + x.s : x.l, labelN: isTramo(x) ? 'Plazo ' + x.s : x.s, lv: isTramo(x) ? 1 : 0} : {label: 'Plazo ' + x.s, labelN: 'Plazo ' + x.s, lv: 0}; };
+const refSeries = () => ({label: 'Tasa de referencia del BCRP', short: 'Referencia BCRP', color: 'var(--ink2)', w: 1.5, dash: '2 3', step: true, isRef: true, lblCls: 'reflbl', get: refAt});
+function pspread(sub, d, i) {
+  const v = [];
+  for (const k of P.entities) { if (PSC[k].s !== sub) continue; const x = prate(k, d, i); if (x != null) v.push(x); }
+  if (!v.length) return null;
+  v.sort((a, b) => a - b);
+  return {n: v.length, min: v[0], max: v[v.length - 1], p25: quant(v, .25), med: quant(v, .5), p75: quant(v, .75)};
+}
+const pWinNote = 'La banca y las financieras publican la tasa de las operaciones de los últimos 30 días útiles; las cajas municipales y rurales, la de las operaciones del mes.';
+function pSubLegend(lg, withRef) {
+  lg.replaceChildren();
+  for (const s of PSUBS) legendItem(lg, 'dot', SUB_COLOR[s.k], s.l);
+  if (withRef) legendItem(lg, 'vref ref', null, 'Tasa de referencia del BCRP');
+}
+
+// ---------- Comparación entre subsistemas ----------
+function renderPCmp() {
+  const i = pmi(), g = pstate.grp, ref = refAt(i);
+  document.getElementById('pascmp-title').textContent = (g === 'tipo' ? 'Tasa pasiva promedio por tipo de depósito y subsistema' : 'Depósitos a plazo de ' + (g === 'pn' ? 'personas naturales' : 'personas jurídicas') + ' por subsistema') + ' · ' + mLabel(MONTHS[i]);
+  document.getElementById('pascmp-desc').textContent = 'Cada punto es la tasa anual promedio que la SBS publica para un subsistema. Los botones cambian entre las dos partes del cuadro: por tipo de depósito, o los depósitos a plazo de personas naturales y de personas jurídicas. Haga clic en una fila para elegir ese depósito en los demás gráficos.';
+  pSubLegend(document.getElementById('pascmp-legend'), ref != null);
+  const rows = DEPS.filter(d => d.g === g).map(d => ({key: d.k, ...depRow(d.k), bold: d.k === 'plazo_total' || d.k === pstate.dep, sel: d.k === pstate.dep, tipTitle: depTitle(d.k), ref,
+    vals: PSUBS.map(s => {
+      // Subsistema que aún no publica el mes: su último dato publicado, hueco y con su mes (nunca un vacío).
+      const lag = i > idxOf(s.to), j = lag ? idxOf(s.to) : i, v = prate(s.k, d.k, j);
+      return {v, color: SUB_COLOR[s.k], hollow: lag, label: s.l + (lag ? ' (' + mLabel(s.to) + ', último publicado)' : ''), why: v == null ? pWhy(s.k, d.k, j) : null};
+    })}));
+  dotPlot(document.getElementById('ch-pascmp'), {rows, fmt: v => pct(v), labW: 230, aria: 'Tasa pasiva promedio por subsistema en ' + mLabel(MONTHS[i]),
+    onRow: r => setDep(r.key), empty: 'No hay tasas publicadas para este mes.'});
+  const miss = PSUBS.filter(s => i > idxOf(s.to)).map(s => s.l.toLowerCase());
+  document.getElementById('pascmp-note').textContent = (miss.length ? 'La SBS todavía no publica ' + mLabel(MONTHS[i]) + ' para ' + miss.join(' ni para ') + ': se muestra su último dato publicado (' + mLabel(PSUB_BY[PSUBS.find(s => i > idxOf(s.to)).k].to) + ') con un punto hueco. ' : '') + pWinNote +
+    ' Un subsistema sin punto no tiene tasa de ese depósito en el periodo («-»). No se calcula un promedio del sistema: la SBS no publica en este cuadro el monto de cada subsistema.';
+}
+
+// ---------- Evolución ----------
+function renderPEvo() {
+  const d = pstate.dep;
+  document.getElementById('pasevo-title').textContent = depTitle(d) + ': tasa promedio por subsistema';
+  document.getElementById('pasevo-desc').textContent = 'Tasa anual promedio de las operaciones en soles, mes a mes, tal como la publica la SBS para cada subsistema. La línea gris punteada es la tasa de referencia del BCRP al cierre de cada mes.';
+  const series = PSUBS.map(s => ({label: s.l, short: s.s, color: SUB_COLOR[s.k], w: 2, get: i => prate(s.k, d, i), why: i => pWhy(s.k, d, i)})).concat([refSeries()]);
+  const lg = document.getElementById('pasevo-legend');
+  lg.replaceChildren();
+  for (const s of series) legendItem(lg, s.isRef ? 'ln refdash' : 'ln', s.isRef ? null : s.color, s.label);
+  lineChart(document.getElementById('ch-pasevo'), {idx: visIdx().filter(i => i >= P_FIRST && i <= P_LAST), H: 340, endLabels: true, series, marker: pmi(),
+    aria: depTitle(d) + ': tasa promedio por subsistema', empty: 'Ningún subsistema tiene tasa de este depósito en el periodo.'});
+  document.getElementById('pasevo-note').textContent = pWinNote + ' Un hueco en una línea es un periodo sin tasa publicada («-») para ese depósito en el subsistema.';
+}
+
+// ---------- Ranking de entidades ----------
+function pRankData() {
+  const sub = pstate.sub, d = pstate.dep, i = pmi(), rows = [], none = [];
+  for (const k of P.entities) {
+    if (PSC[k].s !== sub) continue;
+    const v = prate(k, d, i);
+    if (v == null) { const s = PSC[k], j = i - s.a; if (j >= 0 && Object.values(s.R).some(a => j < a.length && a[j] != null)) none.push({k, n: s.n, si: pIsSI(k, d, i)}); continue; }
+    rows.push({k, n: PSC[k].n, v, p: prate(k, d, i - 12), K: pdepo(k, Math.min(i, P_DEP_LAST))});
+  }
+  rows.sort((a, b) => b.v - a.v);
+  return {rows, none};
+}
+function renderPRank() {
+  const sub = pstate.sub, i = pmi(), d = pstate.dep, S = PSUB_BY[sub], avg = prate(sub, d, i), ref = refAt(i);
+  document.getElementById('pasrank-title').textContent = depTitle(d) + ' · tasa por entidad · ' + S.l;
+  document.getElementById('pasrank-desc').textContent = 'Tasa anual que pagó cada entidad en ' + mLabel(MONTHS[i]) + ', de mayor a menor. El punto hueco es la de hace 12 meses. La línea gris es el promedio del subsistema que publica la SBS y la punteada, la tasa de referencia del BCRP. Haga clic en una entidad para ver su detalle abajo.';
+  const lg = document.getElementById('pasrank-legend');
+  lg.replaceChildren();
+  legendItem(lg, 'dot', SUB_COLOR[sub], mLabel(MONTHS[i]));
+  if (i >= 12) legendItem(lg, 'dot hollow', null, mLabel(MONTHS[i - 12]));
+  legendItem(lg, 'vref', null, 'Promedio de ' + S.l.toLowerCase());
+  if (ref != null) legendItem(lg, 'vref ref', null, 'Tasa de referencia del BCRP');
+  const box = document.getElementById('ch-pasrank');
+  box.replaceChildren();
+  const {rows, none} = pRankData();
+  const noOps = none.filter(e => !e.si).map(e => e.n), noRep = none.filter(e => e.si).map(e => e.n);
+  document.getElementById('pasrank-note').textContent = (noOps.length ? 'Sin tasa de este depósito en el periodo («-»): ' + noOps.join(', ') + '. ' : '') +
+    (noRep.length ? 'No reportaron («s.i.»): ' + noRep.join(', ') + '. ' : '') +
+    (box.clientWidth < 600 ? 'La tabla («Ver tabla») muestra' : 'A la derecha,') + ' los depósitos totales de la entidad en soles y dólares' + (i > P_DEP_LAST ? ' (' + mLabel(P.depTo) + ', último publicado)' : '') +
+    '. Una tasa muy baja en un tramo poco usado puede venir de pocas operaciones (ver «Cómo leer los datos»).';
+  if (!rows.length) { emptyMsg(box, psubMsg(sub, i) || 'Ninguna entidad de ' + S.l.toLowerCase() + ' tiene tasa de este depósito en el periodo.'); return; }
+  const W = box.clientWidth, narrow = W < 600;
+  const labW = narrow ? 112 : 200, valW = narrow ? 64 : 76, totW = narrow ? 0 : 118, rowH = 28, top = 24;
+  const x0 = labW + 8, x1 = W - valW - totW - 8, H = top + rows.length * rowH + 36;
+  const vals = rows.flatMap(r => [r.v, r.p]).filter(v => v != null).concat(avg != null ? [avg] : [], ref != null ? [ref] : []);
+  const dom = niceDomain(0, Math.max(...vals), narrow ? 3 : 5);
+  const x = v => x0 + (Math.max(dom.lo, v) - dom.lo) / (dom.hi - dom.lo) * (x1 - x0);
+  const svg = svgEl('svg', {width: W, height: H, role: 'img', 'aria-label': depTitle(d) + ': tasa por entidad en ' + S.l}, box);
+  const g = svgEl('g', {class: 'axis'}, svg);
+  for (const tk of dom.ticks) {
+    svgEl('line', {x1: x(tk), x2: x(tk), y1: top - 4, y2: H - 34, stroke: tk === 0 ? 'var(--axis)' : 'var(--grid)', 'stroke-width': 1}, g);
+    svgEl('text', {x: x(tk), y: top - 10, 'text-anchor': 'middle'}, g).textContent = pctTick(tk);
+  }
+  if (!narrow) svgEl('text', {x: W - 4, y: top - 10, 'text-anchor': 'end', class: 'lbl'}, svg).textContent = 'Depósitos totales';
+  if (avg != null) svgEl('line', {x1: x(avg), x2: x(avg), y1: top - 4, y2: H - 34, stroke: 'var(--ink2)', 'stroke-width': 1.5, 'stroke-dasharray': '3 2'}, svg);
+  if (ref != null) svgEl('line', {x1: x(ref), x2: x(ref), y1: top - 4, y2: H - 34, stroke: 'var(--ink2)', 'stroke-width': 2.5, 'stroke-dasharray': '0.1 5', 'stroke-linecap': 'round'}, svg);
+  const trunc = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+  rows.forEach((r, k) => {
+    const yc = top + k * rowH + rowH / 2;
+    const gr = svgEl('g', {class: 'rank-row' + (r.k === pstate.ent ? ' sel' : ''), tabindex: 0, role: 'button',
+      'aria-label': r.n + ': ' + pct(r.v) + (r.p != null ? ', hace 12 meses ' + pct(r.p) : '')}, svg);
+    svgEl('rect', {class: 'bg', x: 0, y: yc - rowH / 2, width: W, height: rowH, rx: 4}, gr);
+    svgEl('text', {class: 'nm', x: labW, y: yc + 4, 'text-anchor': 'end'}, gr).textContent = trunc(r.n, narrow ? 15 : 28);
+    if (r.p != null) {
+      svgEl('line', {x1: x(r.p), x2: x(r.v), y1: yc, y2: yc, stroke: 'var(--axis)', 'stroke-width': 2}, gr);
+      svgEl('circle', {cx: x(r.p), cy: yc, r: 4, fill: 'var(--surface)', stroke: 'var(--muted)', 'stroke-width': 2}, gr);
+    }
+    svgEl('circle', {cx: x(r.v), cy: yc, r: 5.5, fill: SUB_COLOR[sub], stroke: 'var(--surface)', 'stroke-width': 2}, gr);
+    svgEl('text', {class: 'rv', x: x1 + 10, y: yc + 4}, gr).textContent = pct(r.v);
+    if (!narrow) svgEl('text', {class: 'rs', x: W - 4, y: yc + 4, 'text-anchor': 'end'}, gr).textContent = money(r.K);
+    const show = evt => {
+      const rowsT = [{value: pct(r.v), label: depTitle(d) + ' en ' + mShort(MONTHS[i]), color: SUB_COLOR[sub], sq: true}];
+      if (r.p != null) rowsT.push({value: pct(r.p), label: 'hace 12 meses'});
+      if (avg != null) rowsT.push({value: spp(r.v - avg), label: 'frente al promedio de ' + S.s + ' (' + pct(avg) + ')'});
+      if (ref != null) rowsT.push({value: pct(ref), label: 'Tasa de referencia del BCRP', color: 'var(--ink2)'});
+      rowsT.push({value: money(r.K), label: 'Depósitos totales'});
+      showTip(...anchorOf(evt, gr), r.n, rowsT);
+    };
+    gr.addEventListener('pointermove', show);
+    gr.addEventListener('pointerleave', hideTip);
+    gr.addEventListener('focus', () => show(null));
+    gr.addEventListener('blur', hideTip);
+    gr.addEventListener('click', () => pPickEnt(r.k));
+    gr.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pPickEnt(r.k); } });
+  });
+  const foot = [];
+  if (avg != null) foot.push({x: x(avg), t: 'Promedio ' + pct(avg)});
+  if (ref != null) foot.push({x: x(ref), t: 'Referencia BCRP ' + pct(ref)});
+  foot.sort((a, b) => a.x - b.x).forEach((f, k) => {
+    const end = f.x > x1 - 130;
+    svgEl('text', {x: f.x + (end ? -4 : 4), y: H - 21 + 13 * k, class: 'lbl', 'text-anchor': end ? 'end' : 'start'}, svg).textContent = f.t;
+  });
+}
+function pPickEnt(k) {
+  pstate.ent = k; hideTip(); renderPRank(); pFillEntSelect(); renderPEnt(); renderPEntProd();
+  for (const key of ['pasent', 'pasentp']) if (!document.getElementById('tb-' + key).hidden) fillTable(key);
+  document.getElementById('card-pasent').scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'});
+}
+
+// ---------- Dispersión entre entidades ----------
+let pSpreadCache = {key: null, v: null};
+function pSpreadSeries(sub, d) {
+  const key = sub + '#' + d;
+  if (pSpreadCache.key !== key) pSpreadCache = {key, v: MONTHS.map((_, i) => pspread(sub, d, i))};
+  return pSpreadCache.v;
+}
+function renderPDisp() {
+  const sub = pstate.sub, d = pstate.dep, S = PSUB_BY[sub], i = pmi(), sp = pSpreadSeries(sub, d);
+  document.getElementById('pasdisp-title').textContent = 'Cuánto difieren las entidades · ' + depTitle(d) + ' · ' + S.l;
+  document.getElementById('pasdisp-desc').textContent = 'La banda clara va de la entidad que pagó menos a la que pagó más; la oscura, del primer al tercer cuartil (la mitad central de las entidades). La línea gris es la mediana; la de color, el promedio que publica la SBS; la punteada, la tasa de referencia del BCRP.';
+  const lg = document.getElementById('pasdisp-legend');
+  lg.replaceChildren();
+  legendItem(lg, 'sq', SUB_COLOR[sub], 'Mínimo a máximo').style.opacity = 0.3;
+  legendItem(lg, 'sq', SUB_COLOR[sub], 'Primer a tercer cuartil').style.opacity = 0.6;
+  legendItem(lg, 'ln', 'var(--sys)', 'Mediana de las entidades');
+  legendItem(lg, 'ln thick', SUB_COLOR[sub], 'Promedio publicado');
+  legendItem(lg, 'ln refdash', null, 'Tasa de referencia del BCRP');
+  const g = (f, min) => k => { const s = sp[k]; return s && s.n >= min ? s[f] : null; };
+  const series = [
+    {label: 'Mediana de las entidades', short: 'Mediana', color: 'var(--sys)', w: 1.5, get: g('med', 3)},
+    {label: 'Promedio publicado', short: 'Promedio', color: SUB_COLOR[sub], w: 2.5, get: k => prate(sub, d, k)},
+    refSeries(),
+  ];
+  lineChart(document.getElementById('ch-pasdisp'), {idx: visIdx().filter(k => k >= P_FIRST && k <= P_LAST), H: 320, endLabels: true, marker: i, series,
+    bands: [{lo: g('min', 2), hi: g('max', 2), color: SUB_COLOR[sub], op: 0.16}, {lo: g('p25', 4), hi: g('p75', 4), color: SUB_COLOR[sub], op: 0.32}],
+    rows: k => {
+      const s = sp[k], out = [];
+      if (!s) out.push({value: '—', label: 'ninguna entidad con tasa'});
+      else {
+        out.push({value: String(s.n), label: s.n === 1 ? 'entidad con tasa' : 'entidades con tasa'});
+        out.push({value: pct(s.max), label: 'Máximo'});
+        if (s.n >= 4) out.push({value: pct(s.p75), label: 'Tercer cuartil'});
+        if (s.n >= 3) out.push({value: pct(s.med), label: 'Mediana', color: 'var(--sys)'});
+        if (s.n >= 4) out.push({value: pct(s.p25), label: 'Primer cuartil'});
+        out.push({value: pct(s.min), label: 'Mínimo'});
+      }
+      if (prate(sub, d, k) != null) out.push({value: pct(prate(sub, d, k)), label: 'Promedio publicado', color: SUB_COLOR[sub]});
+      if (refAt(k) != null) out.push({value: pct(refAt(k)), label: 'Tasa de referencia del BCRP', color: 'var(--ink2)'});
+      return out;
+    },
+    aria: 'Dispersión de la tasa pasiva entre entidades de ' + S.l, empty: 'Ninguna entidad de ' + S.l.toLowerCase() + ' tiene tasa de este depósito en el periodo.'});
+  const s = sp[i];
+  document.getElementById('pasdisp-note').textContent = (s ? 'En ' + mLabel(MONTHS[i]) + ': ' + s.n + (s.n === 1 ? ' entidad' : ' entidades') + ' con tasa, de ' + pct(s.min) + ' a ' + pct(s.max) + (s.n >= 3 ? ', mediana ' + pct(s.med) : '') + '. ' : '') +
+    'Cálculo propio sobre las tasas publicadas por entidad, sin ponderar: cada entidad cuenta igual, sea grande o pequeña. Los cuartiles se muestran con 4 entidades o más y la mediana con 3 o más.';
+}
+
+// ---------- Detalle de una entidad ----------
+const P_STATS = ['ahorro', 'plazo_total', 'cts'];
+function pEntOptions() {
+  const sub = pstate.sub, i = pmi();
+  const list = P.entities.filter(k => PSC[k].s === sub).map(k => ({k, n: PSC[k].n, has: DEPS.some(d => prate(k, d.k, i) != null), K: pdepo(k, Math.min(i, P_DEP_LAST)) || 0}));
+  return {active: list.filter(e => e.has).sort((a, b) => b.K - a.K), gone: list.filter(e => !e.has).sort((a, b) => a.n.localeCompare(b.n, 'es'))};
+}
+function pSpanOf(k) {
+  const s = PSC[k];
+  let a = Infinity, b = -1;
+  for (const arr of Object.values(s.R)) arr.forEach((v, j) => { if (typeof v === 'number') { a = Math.min(a, j); b = Math.max(b, j); } });
+  return [MONTHS[s.a + a], MONTHS[s.a + b]];
+}
+function pFillEntSelect() {
+  const sel = document.getElementById('p-ent'), i = pmi();
+  const {active, gone} = pEntOptions();
+  if (!pstate.ent || PSC[pstate.ent].s !== pstate.sub) pstate.ent = (active[0] || gone[0] || {}).k || null;
+  sel.replaceChildren();
+  if (active.length) { const g1 = htmlEl('optgroup', {label: 'Con tasas en ' + mLabel(MONTHS[i])}, sel); active.forEach(e => htmlEl('option', {value: e.k, text: e.n}, g1)); }
+  if (gone.length) {
+    const g2 = htmlEl('optgroup', {label: 'Sin tasas en ese mes'}, sel);
+    gone.forEach(e => { const [a, b] = pSpanOf(e.k); htmlEl('option', {value: e.k, text: e.n + ' (' + (idxOf(b) < i ? 'hasta ' + mShort(b) : 'desde ' + mShort(a)) + ')'}, g2); });
+  }
+  if (pstate.ent) sel.value = pstate.ent;
+}
+function renderPEnt() {
+  const k = pstate.ent, box = document.getElementById('ch-pasent'), stats = document.getElementById('pasent-stats');
+  box.replaceChildren(); stats.replaceChildren();
+  if (!k) return;
+  const E = PSC[k], sub = E.s, i = pmi(), d = pstate.dep, S = PSUB_BY[sub];
+  document.getElementById('pasent-title').textContent = E.n;
+  document.getElementById('pasent-desc').textContent = 'Tasa anual que pagó por sus depósitos en ' + mLabel(MONTHS[i]) + ' y su diferencia con el promedio de ' + S.l.toLowerCase() + '. Abajo, la evolución de ' + depLower(d) + '.';
+  for (const key of P_STATS) {
+    const v = prate(k, key, i), a = prate(sub, key, i);
+    const c = htmlEl('div', null, stats);
+    htmlEl('div', {cls: 'lab', text: DEP_BY[key].l}, c);
+    htmlEl('div', {cls: 'val', text: pct(v)}, c);
+    htmlEl('div', {cls: 'sub', text: v == null ? pWhy(k, key, i) : a != null ? spp(v - a) + ' frente al promedio (' + pct(a) + ')' : 'sin promedio del subsistema'}, c);
+  }
+  const K = pdepo(k, Math.min(i, P_DEP_LAST)), c = htmlEl('div', null, stats);
+  htmlEl('div', {cls: 'lab', text: 'Depósitos totales'}, c);
+  htmlEl('div', {cls: 'val', text: K ? money(K) : '—'}, c);
+  htmlEl('div', {cls: 'sub', text: K ? 'en soles y dólares' + (i > P_DEP_LAST ? ', ' + mShort(P.depTo) : '') : ''}, c);
+  const series = [
+    {label: E.n, short: 'Entidad', color: 'var(--c-ent)', w: 2.5, get: j => prate(k, d, j), why: j => pWhy(k, d, j)},
+    {label: 'Promedio de ' + S.l.toLowerCase(), short: S.s, color: 'var(--sys)', w: 2, dash: '5 4', get: j => prate(sub, d, j)},
+    refSeries(),
+  ];
+  const lg = document.getElementById('pasent-legend');
+  lg.replaceChildren();
+  for (const s of series) legendItem(lg, s.isRef ? 'ln refdash' : s.dash ? 'ln dash' : 'ln', s.isRef || s.dash ? null : s.color, s.label);
+  lineChart(box, {idx: visIdx().filter(j => j >= P_FIRST && j <= P_LAST), H: 300, endLabels: true, series, marker: i, aria: depTitle(d) + ': ' + E.n + ' frente a su subsistema',
+    empty: 'La entidad no tiene tasa de ' + depLower(d) + ' en el periodo.'});
+  document.getElementById('pasent-note').textContent = (E.o ? 'Esta entidad también aparece en otro subsistema en otros meses. ' : '') + (S.f === '30d' ? 'Tasas de las operaciones de los últimos 30 días útiles al corte.' : 'Tasas de las operaciones de cada mes.');
+}
+function renderPEntProd() {
+  const k = pstate.ent, box = document.getElementById('ch-pasentp');
+  box.replaceChildren();
+  if (!k) return;
+  const E = PSC[k], sub = E.s, i = pmi(), S = PSUB_BY[sub];
+  document.getElementById('pasentp-title').textContent = 'Depósitos de ' + E.n + ' frente a ' + S.l.toLowerCase() + ' · ' + mLabel(MONTHS[i]);
+  document.getElementById('pasentp-desc').textContent = 'Cada fila es un depósito con tasa de la entidad en el mes. El punto relleno es la entidad; el hueco, el promedio de su subsistema. A la derecha, la diferencia en puntos porcentuales.';
+  const lg = document.getElementById('pasentp-legend');
+  lg.replaceChildren();
+  legendItem(lg, 'dot', 'var(--c-ent)', E.n);
+  legendItem(lg, 'dot hollow', null, 'Promedio de ' + S.l.toLowerCase()).style.boxShadow = 'inset 0 0 0 2px var(--sys)';
+  const grpName = {tipo: '', pn: 'Naturales · ', pj: 'Jurídicas · '};
+  const rows = DEPS.filter(x => prate(k, x.k, i) != null).map(x => {
+    const v = prate(k, x.k, i), a = prate(sub, x.k, i), r = depRow(x.k);
+    return {key: x.k, label: grpName[x.g] + r.label, labelN: ({tipo: '', pn: 'PN · ', pj: 'PJ · '})[x.g] + r.labelN, lv: r.lv, bold: x.k === 'plazo_total', sel: x.k === pstate.dep, tipTitle: depTitle(x.k), diff: a == null ? null : v - a,
+      vals: [{v: a, color: 'var(--sys)', hollow: true, label: 'Promedio de ' + S.s}, {v, color: 'var(--c-ent)', label: E.n, r: 5}],
+      extra: prate(k, x.k, i - 12) != null ? [{value: pct(prate(k, x.k, i - 12)), label: E.n + ' hace 12 meses'}] : []};
+  });
+  const shown = dotPlot(box, {rows, fmt: v => pct(v), aria: 'Tasas pasivas de ' + E.n + ' frente al promedio de su subsistema', labW: 250,
+    right: (r, narrow) => r.diff == null ? '—' : spp(r.diff, narrow ? 1 : 2), rightHead: 'Diferencia', rightW: 92,
+    onRow: r => setDep(r.key), empty: 'La entidad no tiene tasas en ' + mLabel(MONTHS[i]) + ': ' + pWhy(k, pstate.dep, i) + '.'});
+  document.getElementById('pasentp-note').textContent = (shown ? 'Haga clic en un depósito para verlo en los demás gráficos. ' : '') + 'Una diferencia positiva significa que la entidad pagó más que el promedio de su subsistema por ese depósito.';
+}
+
+// ---------- Tablas de pasivas ----------
+const pPubIdx = (sk, i) => { for (let j = i; j >= 0; j--) if (DEPS.some(d => prate(sk, d.k, j) != null)) return j; return i; };
+const pRateCell = (sk, d, i) => {
+  const j = i > P_ALL_LAST ? pPubIdx(sk, i) : i, v = prate(sk, d, j);
+  if (j === i || v == null) return pct(v);
+  return {v: pct(v) + ' (' + mLabel(MONTHS[j]) + ')', cls: 'lag', title: 'Último dato publicado, de ' + mLabel(MONTHS[j]) + '. La SBS todavía no publica ' + mLabel(MONTHS[i]) + ' para este subsistema.'};
+};
+Object.assign(TABLES, {
+  pascmp() {
+    const i = pmi();
+    return [['Depósito'].concat(PSUBS.map(s => s.l), ['Tasa de referencia del BCRP']),
+      DEPS.filter(d => d.g === pstate.grp).map(d => { const r = depRow(d.k); return [{v: r.label, cls: r.lv ? 'lv1' : ''}].concat(PSUBS.map(s => pRateCell(s.k, d.k, i)), [pct(refAt(i))]); })];
+  },
+  pasevo() {
+    const d = pstate.dep, idx = visIdx().filter(i => i >= P_FIRST && i <= P_LAST).reverse();
+    return [['Mes'].concat(PSUBS.map(s => s.l), ['Tasa de referencia del BCRP']),
+      idx.map(i => [mLabel(MONTHS[i])].concat(PSUBS.map(s => pct(prate(s.k, d, i))), [pct(refAt(i))])).filter(r => r.slice(1, 1 + PSUBS.length).some(c => c !== '—'))];
+  },
+  pasrank() {
+    const {rows} = pRankData(), avg = prate(pstate.sub, pstate.dep, pmi());
+    return [['Entidad', 'Tasa', 'Hace 12 meses', 'Diferencia con el promedio', 'Depósitos totales'],
+      rows.map(r => [r.n, pct(r.v), pct(r.p), avg == null ? '—' : spp(r.v - avg), money(r.K)])];
+  },
+  pasdisp() {
+    const sub = pstate.sub, d = pstate.dep, sp = pSpreadSeries(sub, d), idx = visIdx().filter(i => i >= P_FIRST && i <= P_LAST).reverse();
+    return [['Mes', 'Entidades con tasa', 'Mínimo', 'Primer cuartil', 'Mediana', 'Tercer cuartil', 'Máximo', 'Promedio publicado', 'Tasa de referencia del BCRP'],
+      idx.map(i => { const s = sp[i]; if (!s && prate(sub, d, i) == null) return null;
+        return [mLabel(MONTHS[i]), s ? String(s.n) : '0', pct(s && s.min), pct(s && s.n >= 4 ? s.p25 : null), pct(s && s.n >= 3 ? s.med : null), pct(s && s.n >= 4 ? s.p75 : null), pct(s && s.max), pct(prate(sub, d, i)), pct(refAt(i))]; }).filter(Boolean)];
+  },
+  pasent() {
+    const k = pstate.ent;
+    if (!k) return [['Mes'], []];
+    const sub = PSC[k].s, d = pstate.dep, idx = visIdx().filter(i => i >= P_FIRST && i <= P_LAST).reverse(), c30 = PSUB_BY[sub].f === '30d';
+    return [['Mes', PSC[k].n, 'Promedio de ' + PSUB_BY[sub].s, 'Diferencia', 'Tasa de referencia del BCRP'].concat(c30 ? ['Fecha de corte'] : []),
+      idx.map(i => { const v = prate(k, d, i), a = prate(sub, d, i); if (v == null && !pIsSI(k, d, i) && a == null) return null;
+        return [mLabel(MONTHS[i]), v == null ? (pIsSI(k, d, i) ? 's.i.' : '—') : pct(v), pct(a), v != null && a != null ? spp(v - a) : '—', pct(refAt(i))].concat(c30 ? [P.cut[sub][i] ? dLabel(P.cut[sub][i]) : '—'] : []); }).filter(Boolean)];
+  },
+  pasentp() {
+    const k = pstate.ent;
+    if (!k) return [['Depósito'], []];
+    const sub = PSC[k].s, i = pmi(), grpName = {tipo: '', pn: 'Personas naturales · ', pj: 'Personas jurídicas · '};
+    return [['Depósito', PSC[k].n, 'Promedio de ' + PSUB_BY[sub].s, 'Diferencia', PSC[k].n + ' hace 12 meses'],
+      DEPS.filter(x => prate(k, x.k, i) != null || prate(sub, x.k, i) != null).map(x => { const v = prate(k, x.k, i), a = prate(sub, x.k, i), r = depRow(x.k);
+        return [{v: grpName[x.g] + r.label, cls: r.lv ? 'lv1' : ''}, v == null ? (pIsSI(k, x.k, i) ? 's.i.' : '—') : pct(v), pct(a), v != null && a != null ? spp(v - a) : '—', pct(prate(k, x.k, i - 12))]; })];
+  },
+});
+
+// ---------- Filtros de pasivas ----------
+function setDep(d) { pstate.dep = d; pstate.grp = DEP_BY[d].g; syncSeg('p-grp', pstate.grp); document.getElementById('p-dep').value = d; renderVisible(); }
+(function pFilters() {
+  const sel = document.getElementById('p-dep');
+  const names = {tipo: 'Por tipo de depósito', pn: 'A plazo, personas naturales', pj: 'A plazo, personas jurídicas'};
+  for (const g of ['tipo', 'pn', 'pj']) {
+    const og = htmlEl('optgroup', {label: names[g]}, sel);
+    DEPS.filter(d => d.g === g).forEach(d => htmlEl('option', {value: d.k, text: g === 'tipo' ? d.l : d.s + (g === 'pn' ? ' (personas naturales)' : ' (personas jurídicas)')}, og));
+  }
+  sel.value = pstate.dep;
+  sel.addEventListener('change', () => setDep(sel.value));
+  const ms = document.getElementById('p-mes');
+  for (let i = P_LAST; i >= P_FIRST; i--) htmlEl('option', {value: String(i), text: mLabel(MONTHS[i]) + (i > P_ALL_LAST ? ' (solo banca y financieras)' : '')}, ms);
+  ms.value = String(pmi());
+  ms.addEventListener('change', () => { state.mi = +ms.value; document.getElementById('f-mes').value = ms.value; renderVisible(); });
+  segment('p-range', RANGES.map(r => ({id: r.id, label: r.label})), () => state.range, v => { state.range = v; syncSeg('f-range', v); });
+  segment('p-grp', DEP_GROUPS, () => pstate.grp, v => { pstate.grp = v; if (DEP_BY[pstate.dep].g !== v) { pstate.dep = v === 'tipo' ? 'plazo_total' : 'plazo_' + v + '_181_360d'; sel.value = pstate.dep; } });
+  segment('p-sub', PSUBS.map(s => ({id: s.k, label: s.s, title: s.l})), () => pstate.sub, v => { pstate.sub = v; pstate.ent = null; });
+  document.getElementById('p-ent').addEventListener('change', e => { pstate.ent = e.target.value; renderPRank(); renderPEnt(); renderPEntProd(); for (const key of ['pasent', 'pasentp']) if (!document.getElementById('tb-' + key).hidden) fillTable(key); });
+})();
+
 // ---------- Pestañas ----------
-const TABS = ['tipos', 'entidades', 'metodologia'];
+const TABS = ['tipos', 'entidades', 'pasivas', 'metodologia'];
 let tab = 'tipos';
 function renderVisible() {
   hideTip();
   if (tab === 'tipos') { renderKpis(); renderCmp(); renderProd(); renderEvo(); }
   else if (tab === 'entidades') { fillEntSelect(); renderRank(); renderDisp(); renderScatter(); renderEnt(); renderEntProd(); }
+  else if (tab === 'pasivas') { renderPCmp(); renderPEvo(); pFillEntSelect(); renderPRank(); renderPDisp(); renderPEnt(); renderPEntProd(); }
+  syncSeg('f-range', state.range); syncSeg('p-range', state.range);
+  document.getElementById('f-mes').value = String(state.mi); document.getElementById('p-mes').value = String(pmi());
   refreshTables();
 }
 function showTab(id, fromUser) {
@@ -1596,7 +2120,7 @@ function showTab(id, fromUser) {
     b.setAttribute('aria-selected', String(t === id));
     b.tabIndex = t === id ? 0 : -1;
   }
-  document.getElementById('filters').hidden = id === 'metodologia';
+  document.getElementById('filters').hidden = id === 'metodologia' || id === 'pasivas';
   renderVisible();
   if (fromUser) { try { history.replaceState(null, '', '#' + id); } catch (e) { /* el visor puede no permitirlo */ } }
 }
@@ -1652,19 +2176,35 @@ const money2 = v => 'S/ ' + v.toLocaleString('en-US', {minimumFractionDigits: 2,
       : 'Ese mes el total coincide con el promedio simple, pero en general no tiene por qué coincidir: si la SBS pondera por monto desembolsado, como parece, los productos con más monto pesan más.') +
     ' Como la SBS no publica los montos, el peso de cada producto no se puede reconstruir con este cuadro.',
   ].forEach(h => { const p = htmlEl('p', null, exm); p.innerHTML = h; });
+  // Cobertura de las tasas pasivas.
+  const pcov = document.getElementById('tb-pcov');
+  const tr3 = htmlEl('tr', null, htmlEl('thead', null, pcov)), tb3 = htmlEl('tbody', null, pcov);
+  ['Subsistema', 'Periodo de la tasa', 'Desde', 'Hasta', 'Meses', 'Entidades listadas', 'Con tasa en el último mes', 'Celdas con tasa', 'Celdas «-»', 'Celdas «s.i.»'].forEach(h => htmlEl('th', {text: h, scope: 'col'}, tr3));
+  for (const c of D.pas.cov) {
+    const row = htmlEl('tr', null, tb3), S = D.pas.subs.find(s => s.k === c.k);
+    [S.l, S.f === '30d' ? '30 días útiles' : 'Mes', mLabel(c.from), mLabel(c.to), String(c.meses), String(c.ent), String(c.entLast), pct(c.conTasa, 1), pct(c.guion, 1), pct(c.si, 1)]
+      .forEach(v => htmlEl('td', {text: v}, row));
+  }
+  const pac = D.pas.avgCheck;
+  const errTxt = D.pas.errs.map(e => e.n + ' en ' + mLabel(e.m) + ' (' + f0.format(e.v) + '% en ' + e.deps.map(d => D.pas.deps.find(x => x.k === d).l.toLowerCase()).join('; ') + ')');
+  document.getElementById('p-errs').textContent = errTxt.length
+    ? 'La SBS publica algunas tasas pasivas imposibles, de más de 100% anual: ' + errTxt.join('; ') + '. Ninguna tasa pasiva del cuadro se acerca a esos valores, así que se tratan como errores del cuadro: el tablero deja esas celdas sin dato y lo indica en cada gráfico. La fila «Promedio» de la SBS se muestra tal como se publica.'
+    : 'No se encontraron tasas imposibles (de más de 100% anual) en el cuadro.';
   const ec = X.ec, ac = X.avgCheck;
   const V = {
     avgN: f0.format(ac.n), avgSimple: pct(ac.simple, 1), avgIn: pct(ac.inRange, 1),
     allHasta: mLabel(D.allHasta),
+    pAvgN: f0.format(pac.n), pAvgSimple: pct(pac.simple, 1), pAvgIn: pct(pac.inRange, 1),
+    pAllHasta: mLabel(D.pas.allHasta), pDepTo: mLabel(D.pas.depTo),
     exEc: ec ? 'Por ejemplo, el promedio de consumo de las empresas de créditos pasó de ' + pct(ec.antes) + ' en agosto de 2024 a ' + pct(ec.despues) + ' en setiembre, cuando dejó de figurar en el cuadro ' + ec.ent.filter(e => e[2] == null).map(e => e[0] + ' (' + pct(e[1]) + ' en consumo en agosto)').join(' y ') + ', mientras las demás mantenían tasas parecidas (' + ec.ent.filter(e => e[2] != null).map(e => e[0] + ': ' + pct(e[1]) + ' en agosto y ' + pct(e[2]) + ' en setiembre').join('; ') + '). Las tasas de las entidades que siguieron variaron como mucho ' + fx(Math.max(...ec.ent.filter(e => e[2] != null).map(e => Math.abs(e[2] - e[1])))) + ' pp; el resto del cambio viene de la composición del promedio (qué entidades entran y cuánto pesa cada una).' : '',
   };
   document.querySelectorAll('[data-v]').forEach(e => { e.textContent = V[e.dataset.v] || '—'; });
 })();
 document.getElementById('lede').textContent =
-  'Cuánto cobran los bancos, financieras, cajas municipales, cajas rurales y empresas de créditos del Perú por sus préstamos en soles, por tipo de crédito, producto y entidad. Tasas anuales promedio de los créditos nuevos, publicadas por la SBS, de ' + mLabel(MONTHS[0]) + ' a ' + mLabel(D.hasta) + '.';
+  'Cuánto cobran los bancos, financieras, cajas municipales, cajas rurales y empresas de créditos del Perú por sus préstamos en soles, por tipo de crédito, producto y entidad, y cuánto pagan los bancos, financieras y cajas por los depósitos en soles (pestaña «Tasas pasivas»). Tasas anuales promedio de las operaciones del periodo, publicadas por la SBS, de ' + mLabel(MONTHS[0]) + ' a ' + mLabel(D.hasta) + '.';
 [
-  'Fuente: Superintendencia de Banca, Seguros y AFP (SBS), «Tasas activas anuales de las operaciones en moneda nacional» por tipo de crédito y empresa (banca múltiple, empresas financieras, cajas municipales, cajas rurales y empresas de créditos). Mora y saldo por tipo de crédito: Boletín Estadístico de la SBS, cuadros B-2334, B-3220, C-1228, C-2228 y C-4223. Tasa máxima: Banco Central de Reserva del Perú (BCRP), Circular N.° 0008-2021-BCRP y notas informativas semestrales.',
-  'Las tasas por entidad y el promedio de cada subsistema son los que publica la SBS. Son cálculos propios la dispersión entre entidades (mínimo, cuartiles, mediana y máximo, sin ponderar), la mora (créditos atrasados ÷ créditos directos), el saldo por tipo de crédito de cada subsistema (suma de entidades), la correlación de rangos y los ejemplos numéricos de «Cómo leer los datos». No se calcula un promedio del sistema.',
+  'Fuente: Superintendencia de Banca, Seguros y AFP (SBS), «Tasas activas anuales de las operaciones en moneda nacional» por tipo de crédito y empresa (banca múltiple, empresas financieras, cajas municipales, cajas rurales y empresas de créditos) y «Tasas pasivas anuales de las operaciones en moneda nacional» por tipo de depósito y empresa (banca múltiple, empresas financieras, cajas municipales y cajas rurales). Mora y saldo por tipo de crédito: Boletín Estadístico de la SBS, cuadros B-2334, B-3220, C-1228, C-2228 y C-4223; depósitos totales: cuadros B-2332, B-3243, C-1205 y C-2205. Tasa máxima: Banco Central de Reserva del Perú (BCRP), Circular N.° 0008-2021-BCRP y notas informativas semestrales. Tasa de referencia: BCRP, serie PD12301MD.',
+  'Las tasas por entidad y el promedio de cada subsistema son los que publica la SBS. Son cálculos propios la dispersión entre entidades (mínimo, cuartiles, mediana y máximo, sin ponderar), la mora (créditos atrasados ÷ créditos directos), el saldo por tipo de crédito de cada subsistema (suma de entidades), la correlación de rangos y los ejemplos numéricos de «Cómo leer los datos». No se calcula un promedio del sistema, ni de las tasas activas ni de las pasivas.',
   'Actualizado el ' + dLabel(D.generado) + '.',
 ].forEach(t => htmlEl('p', {text: t}, document.getElementById('foot')));
 

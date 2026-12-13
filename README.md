@@ -22,7 +22,7 @@ nov-2026 · deudores SF-2103 a set-2026 · series del BCRP descargadas el 7 de d
 | [Solvencia](https://claude.ai/artifact/Wgh9bQ9743msqWJYiJyXkh) | Ratio de capital global, patrimonio efectivo y requerimientos por riesgo. |
 | [Rentabilidad](https://claude.ai/artifact/8uLaNXUKjjGpVZA6GFVDt8) | ROE, ROA, márgenes y eficiencia por subsistema y entidad. |
 | [Liquidez y fondeo](https://claude.ai/artifact/UDrKKLp8y6dbsm662HL5nx) | Ratios de liquidez, cobertura de liquidez, fondeo y depósitos cubiertos por el Fondo de Seguro de Depósitos. |
-| [Tasas activas](https://claude.ai/artifact/1qMDzGVELB7cUY7ynZg6xC) | Tasas de interés por tipo de crédito y entidad. |
+| [Tasas activas y pasivas](https://claude.ai/artifact/1qMDzGVELB7cUY7ynZg6xC) | Tasas de interés por tipo de crédito y entidad, y tasas que pagan por los depósitos. |
 | [Crédito por departamento](https://claude.ai/artifact/BZcFnUBFmQD8yNq4dRTJKN) | Crédito por departamento y entidad; peso de Lima y Callao y crecimiento frente al resto del país. |
 | [Estados financieros](https://claude.ai/artifact/U83h9yYdcUvwwQyU2dEsBJ) | Balance y estado de resultados por subsistema y entidad. |
 | [Concentración y alcance](https://claude.ai/artifact/YcTzxb4ejH9Wmtku23U298) | Cuota de las cuatro mayores, IHH, deudores y depositantes por adulto, y comparación con Chile, Colombia y Brasil. |

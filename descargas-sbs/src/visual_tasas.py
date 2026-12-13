@@ -1,4 +1,8 @@
-"""Genera `outputs/tasas_activas.html`: tablero público de tasas de interés activas del sistema financiero.
+"""Genera `outputs/tasas_activas.html`: tablero público de tasas de interés activas y pasivas del sistema financiero.
+
+Tasas pasivas (pestaña «Tasas pasivas», desde 2026-12-12; correr antes `leer_tasas_pasivas.py`):
+`data/processed/tasas_pasivas.parquet` (SBS, por tipo de depósito y entidad: banca, financieras, CMAC y CRAC),
+depósitos totales del ranking del boletín y la tasa de referencia del BCRP (serie diaria del proyecto descargas-bcrp).
 
 Insumos (correr antes `leer_tasas.py` y `leer_boletin.py`):
 - `data/processed/tasas_activas.parquet`: tasas activas anuales en moneda nacional por tipo de crédito,
@@ -47,6 +51,8 @@ RATES = PROJECT_DIR / "data" / "processed" / "tasas_activas.parquet"
 BOLETIN = PROJECT_DIR / "data" / "processed" / "boletin"
 PANEL = PROJECT_DIR / "data" / "processed" / "panel_entidad_mes.parquet"
 TEMPLATE = PROJECT_DIR / "src" / "plantillas" / "tasas.html"
+PAS_RATES = PROJECT_DIR / "data" / "processed" / "tasas_pasivas.parquet"
+BCRP_DAILY = PROJECT_DIR.parent / "descargas-bcrp" / "data" / "processed" / "bcrp_panel_diaria.csv"
 OUT = PROJECT_DIR / "outputs" / "tasas_activas.html"
 OUT_ARTIFACT = PROJECT_DIR / "outputs" / "tasas_activas_artifact.html"
 PLACEHOLDER = "/*__DATA__*/null"
@@ -124,6 +130,19 @@ CAP_START = {"banca-multiple": "2021-05-10", "cajas-municipales": "2021-06-01", 
              "cajas-rurales": "2021-07-01", "empresas-credito": "2021-07-01"}
 
 KEY = ["periodo", "subsistema", "id_entidad"]
+
+# Tasas pasivas (cuadro «Tasas pasivas anuales … por tipo de depósito» de la SBS): (clave, rótulo, rótulo corto,
+# grupo). Grupos: «tipo» = cuadro 1 (por tipo de depósito); «pn» y «pj» = cuadro 2 (plazo de personas naturales y
+# jurídicas). Solo los 4 subsistemas que captan depósitos.
+PAS_SUBS = [s for s in SUBSYSTEMS if s[0] != "empresas-credito"]
+_TRAMOS = [("hasta_30d", "hasta 30 días", "≤ 30 días"), ("31_90d", "de 31 a 90 días", "31-90 días"),
+           ("91_180d", "de 91 a 180 días", "91-180 días"), ("181_360d", "de 181 a 360 días", "181-360 días"),
+           ("mas_360d", "a más de 360 días", "> 360 días")]
+DEPS = ([("ahorro", "Depósitos de ahorro", "Ahorro", "tipo"), ("plazo_total", "Depósitos a plazo (total)", "Plazo (total)", "tipo")]
+        + [(f"plazo_{k}", f"A plazo {l}", s, "tipo") for k, l, s in _TRAMOS]
+        + [("cts", "Depósitos CTS", "CTS", "tipo")]
+        + [(f"plazo_pn_{k}", f"A plazo {l}, personas naturales", s, "pn") for k, l, s in _TRAMOS]
+        + [(f"plazo_pj_{k}", f"A plazo {l}, personas jurídicas", s, "pj") for k, l, s in _TRAMOS])
 
 
 def load_rates() -> pd.DataFrame:
@@ -216,10 +235,107 @@ def cap_by_month(months: list[int]) -> list:
     return out
 
 
+def load_pas() -> pd.DataFrame:
+    t = pd.read_parquet(PAS_RATES)
+    for c in ["subsistema", "deposito", "sin_dato", "formulario"]:
+        t[c] = t[c].astype(str)
+    if (t["moneda"].astype(str) != "MN").any():
+        raise ValueError("tasas pasivas: se esperaba solo moneda nacional")
+    if set(t["deposito"]) != {d[0] for d in DEPS}:
+        raise ValueError(f"tasas pasivas: depósitos inesperados {sorted(set(t['deposito']) ^ {d[0] for d in DEPS})}")
+    t = t.rename(columns={"deposito": "prod"})
+    # Errores de origen: tasas pasivas imposibles (> PAS_MAX % anual; p. ej. Bank of China publica 5000 en plazo
+    # 31-90 días en set y oct 2021, con 0.16% el mes anterior). La celda queda sin dato y la página dice por qué.
+    bad = t["tasa"] > PAS_MAX
+    t.attrs["errores"] = (t[bad].groupby(["periodo", "subsistema", "id_entidad", "entidad_original"])
+                          .agg(prod=("prod", list), v=("tasa", "max")).reset_index().to_dict("records"))
+    t.loc[bad, "sin_dato"] = "err"
+    t.loc[bad, "tasa"] = np.nan
+    if t.duplicated(["periodo", "subsistema", "id_entidad", "es_promedio", "prod"]).any():
+        raise ValueError("tasas pasivas: una entidad aparece dos veces en el mismo archivo")
+    return t
+
+
+PAS_MAX = 100.0  # % anual: una tasa pasiva por encima es un error de origen
+
+
+def ref_by_month(months: list[int]) -> list:
+    """Tasa de referencia del BCRP al último día con dato de cada mes (serie diaria PD12301MD)."""
+    d = pd.read_csv(BCRP_DAILY, encoding="utf-8-sig", usecols=["fecha", "tasa_referencia_diario"]).dropna()
+    d["periodo"] = d["fecha"].str[:4].astype(int) * 100 + d["fecha"].str[5:7].astype(int)
+    last = d.sort_values("fecha").groupby("periodo")["tasa_referencia_diario"].last()
+    return [None if m not in last.index else round(float(last[m]), 2) for m in months]
+
+
+def build_pas(pas: pd.DataFrame, months: list[int], names: pd.Series, last_name: pd.Series) -> dict:
+    """Bloque de tasas pasivas para la pestaña «Tasas pasivas»: misma forma que las activas (R por depósito)."""
+    no_credit = pd.DataFrame(columns=["periodo", "tipo", "tot", "atr"])
+    dep = read_table(BOLETIN / "ranking-creditos-depositos-patrimonio.parquet",
+                     columns=["periodo", "subsistema", "id_entidad", "es_total", "variable", "valor"])
+    dep = dep[(dep["variable"] == "depositos_totales") & ~dep["es_total"] & dep["periodo"].between(months[0], months[-1])]
+    scopes: dict[str, dict] = {}
+    avg, ent = pas[pas["es_promedio"]], pas[~pas["es_promedio"]]
+    present = [x for x in PAS_SUBS if x[0] in set(avg.loc[avg["tasa"].notna(), "subsistema"])]
+    if len(present) < len(PAS_SUBS):
+        print(f"  AVISO: tasas pasivas sin datos de {[x[0] for x in PAS_SUBS if x not in present]}")
+    for sub, label, _ in present:
+        b = scope_block(avg[avg["subsistema"] == sub], no_credit, months)
+        k = dep[dep["subsistema"] == sub].groupby("periodo")["valor"].sum()
+        scopes[sub] = {"n": label, "s": sub, "a": b["a"], "R": b["R"], "K": {"dep": arr(k, months, b["a"], len(months) - 1, 0)}}
+    entities = []
+    dep_by = {k: g.set_index("periodo")["valor"] for k, g in dep.groupby(["subsistema", "id_entidad"])}
+    for (sub, eid), g in ent.groupby(["subsistema", "id_entidad"]):
+        b = scope_block(g, no_credit, months)
+        if not b or not b["R"]:
+            continue
+        k = f"{sub}/{eid}"
+        kd = dep_by.get((sub, eid))
+        scopes[k] = {"n": last_name.get((sub, eid)) or names.get(eid, eid), "s": sub, "a": b["a"], "R": b["R"],
+                     "K": {"dep": arr(kd, months, b["a"], len(months) - 1, 0) if kd is not None else []}}
+        entities.append(k)
+    cut = {}
+    for sub in ("banca-multiple", "empresas-financieras"):
+        f = pas[pas["subsistema"] == sub].drop_duplicates("periodo").set_index("periodo")["fecha_corte"]
+        cut[sub] = [None if m not in f.index else pd.Timestamp(f[m]).strftime("%Y-%m-%d") for m in months]
+    has = avg[avg["tasa"].notna()]
+    last_by_sub, first_by_sub = has.groupby("subsistema")["periodo"].max(), has.groupby("subsistema")["periodo"].min()
+    # ¿El «Promedio» es el promedio simple de las entidades? Celdas con ≥ 2 entidades con tasa.
+    k = ["periodo", "subsistema", "prod"]
+    e = ent[ent["tasa"].notna()].groupby(k)["tasa"].agg(["mean", "count", "min", "max"])
+    chk = e.join(has.set_index(k)["tasa"].rename("prom"), how="inner")
+    chk = chk[chk["count"] >= 2]
+    cov = []
+    for sub, _, _ in present:
+        r = pas[pas["subsistema"] == sub]
+        er = r[~r["es_promedio"]]
+        last = int(r["periodo"].max())
+        cov.append({"k": sub, "from": month_key(int(r["periodo"].min())), "to": month_key(last),
+                    "meses": int(r["periodo"].nunique()), "ent": int(er["id_entidad"].nunique()),
+                    "entLast": int(er[(er["periodo"] == last) & er["tasa"].notna()]["id_entidad"].nunique()),
+                    "conTasa": round(100 * float(er["tasa"].notna().mean()), 1),
+                    "guion": round(100 * float((er["sin_dato"] == "-").mean()), 1),
+                    "si": round(100 * float((er["sin_dato"] == "s.i.").mean()), 1)})
+    return {
+        "subs": [{"k": k, "l": l, "s": s, "f": FORM[k], "from": month_key(int(first_by_sub[k])),
+                  "to": month_key(int(last_by_sub[k]))} for k, l, s in present],
+        "deps": [{"k": k, "l": l, "s": s, "g": g} for k, l, s, g in DEPS],
+        "scopes": scopes, "entities": entities, "cut": cut,
+        "allHasta": month_key(int(last_by_sub.min())), "hasta": month_key(int(last_by_sub.max())),
+        "ref": ref_by_month(months), "depTo": month_key(int(dep["periodo"].max())),
+        "avgCheck": {"n": int(len(chk)), "simple": round(100 * float(((chk["mean"] - chk["prom"]).abs() <= 0.01).mean()), 1),
+                     "inRange": round(100 * float(((chk["prom"] >= chk["min"] - 0.01) & (chk["prom"] <= chk["max"] + 0.01)).mean()), 1)},
+        "cov": cov,
+        "errs": [{"m": month_key(int(e["periodo"])), "s": e["subsistema"], "k": f"{e['subsistema']}/{e['id_entidad']}",
+                  "n": e["entidad_original"], "deps": e["prod"], "v": float(e["v"])} for e in pas.attrs.get("errores", [])],
+    }
+
+
 def build_data() -> dict:
     rates = load_rates()
+    pas = load_pas()
     credit = load_credit()
-    months = month_range(int(rates["periodo"].min()), int(rates["periodo"].max()))
+    months = month_range(int(min(rates["periodo"].min(), pas["periodo"].min())),
+                         int(max(rates["periodo"].max(), pas["periodo"].max())))
     pos = {m: i for i, m in enumerate(months)}
     credit = credit[credit["periodo"].between(months[0], months[-1])]
 
@@ -282,11 +398,12 @@ def build_data() -> dict:
         "creditTo": month_key(int(credit["periodo"].max())),
         "scopes": scopes,
         "entities": entities,
-        "hasta": month_key(months[-1]),
+        "hasta": month_key(int(rates["periodo"].max())),
         "allHasta": month_key(all_last),
         "examples": examples(rates, months),
         "cov": coverage(rates),
         "generado": dt.date.today().isoformat(),
+        "pas": build_pas(pas, months, names, last_name),
     }
 
 
@@ -368,10 +485,23 @@ def summary(data: dict) -> None:
     if data["cap"][i] is not None:
         print(f"  Tasa máxima BCRP (MN) vigente al cierre de {data['allHasta']}: {data['cap'][i]}%")
     print(f"  Ejemplos: {data['examples']}")
+    P = data["pas"]
+    j = data["months"].index(P["allHasta"])
+    print(f"  Pasivas: último mes con los 4 subsistemas {P['allHasta']} (banca y financieras hasta {P['hasta']}); "
+          f"{len(P['entities'])} series de entidad; promedio = simple en {P['avgCheck']['simple']}% de {P['avgCheck']['n']} celdas")
+    for s in P["subs"]:
+        sc = P["scopes"][s["k"]]
+        vals = []
+        for d in ("ahorro", "plazo_total", "cts"):
+            v = sc["R"].get(d, [])
+            x = v[j - sc["a"]] if 0 <= j - sc["a"] < len(v) else None
+            vals.append(f"{d} {x if x is not None else '—'}")
+        print(f"    {s['l']:<22}: " + ", ".join(vals))
+    print(f"  Tasa de referencia BCRP al cierre de {P['allHasta']}: {P['ref'][j]}%")
 
 
 def main() -> int:
-    print("Armando datos de tasas activas...")
+    print("Armando datos de tasas activas y pasivas...")
     data = build_data()
     summary(data)
     payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"))

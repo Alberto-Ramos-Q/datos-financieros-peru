@@ -1,4 +1,10 @@
-"""Descargador de las tasas activas por tipo de crédito y empresa (SBS), siempre en moneda nacional.
+"""Descargador de las tasas activas (por tipo de crédito) y pasivas (por tipo de depósito) por empresa (SBS),
+siempre en moneda nacional.
+
+`--clase activa` (por defecto): TIActivaTipoCreditoEmpresa.aspx, `config/tasas.csv`, `data/raw/tasas-activas/`.
+`--clase pasiva`: TIPasivaDepositoEmpresa.aspx?tip=B|F|C|R, `config/tasas_pasivas.csv`,
+`data/raw/tasas-pasivas/<subsistema>/<tip>_TIPasivaDepositoEmpresaMN-AAAAMM.xlsx`. Mismos formularios
+(diario en B y F, mensual en C y R) y misma lógica que las activas; desde 2015-10/11.
 
 Página: TIActivaTipoCreditoEmpresa.aspx?tip=B|F|C|R|E (protegida por Imperva → navegador
 headless con Playwright). Qué se descarga por subsistema (`config/tasas.csv`):
@@ -38,9 +44,25 @@ from playwright.sync_api import Page, sync_playwright
 from descargar_boletin import (DEFAULT_CONTROL, EXCEL_MAGIC, PROJECT_DIR, USER_AGENT, append_manifest,
                                iter_periods, log, prevent_sleep, setup_logging, sha256_of)
 
+CLASES = {
+    "activa": ("tasas.csv", "tasas-activas", "TIActivaTipoCreditoEmpresa"),
+    "pasiva": ("tasas_pasivas.csv", "tasas-pasivas", "TIPasivaDepositoEmpresa"),
+}
+URL_BASE = "https://www.sbs.gob.pe/app/pp/EstadisticasSAEEPortal/Paginas/{pagina}.aspx?tip={{tip}}"
 TASAS_CSV = PROJECT_DIR / "config" / "tasas.csv"
 DEST = PROJECT_DIR / "data" / "raw" / "tasas-activas"
-URL = "https://www.sbs.gob.pe/app/pp/EstadisticasSAEEPortal/Paginas/TIActivaTipoCreditoEmpresa.aspx?tip={tip}"
+PAGINA = "TIActivaTipoCreditoEmpresa"
+URL = URL_BASE.format(pagina=PAGINA)
+
+
+def configurar(clase: str) -> None:
+    """Fija la página, el config y la carpeta de destino de la clase de tasa (activa o pasiva)."""
+    global TASAS_CSV, DEST, PAGINA, URL
+    csv_name, carpeta, PAGINA = CLASES[clase]
+    TASAS_CSV = PROJECT_DIR / "config" / csv_name
+    DEST = PROJECT_DIR / "data" / "raw" / carpeta
+    URL = URL_BASE.format(pagina=PAGINA)
+
 MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto",
          "Setiembre", "Octubre", "Noviembre", "Diciembre"]
 SEL = "#ctl00_cphContent_"
@@ -55,7 +77,7 @@ class Tasa:
     desde: int
 
     def archivo(self, periodo: int) -> Path:
-        return DEST / self.subsistema / f"{self.tip}_TIActivaTipoCreditoEmpresaMN-{periodo}.xlsx"
+        return DEST / self.subsistema / f"{self.tip}_{PAGINA}MN-{periodo}.xlsx"
 
 
 def load_tasas() -> list[Tasa]:
@@ -172,14 +194,14 @@ def guardar(tasa: Tasa, periodo: int, descargado: Path, consulta: str, control: 
         if huella(final) == huella(descargado):
             descargado.unlink()
             return "sin_cambios"
-        hist = control / "historial" / "tasas-activas" / tasa.subsistema
+        hist = control / "historial" / DEST.name / tasa.subsistema
         hist.mkdir(parents=True, exist_ok=True)
         fecha = dt.date.fromtimestamp(final.stat().st_mtime)
         shutil.move(str(final), hist / f"{final.stem}__{fecha:%Y%m%d}{final.suffix}")
         accion = "republicado"
     shutil.move(str(descargado), final)
     append_manifest(control / "manifest.csv", {
-        "carpeta": f"tasas-activas/{tasa.subsistema}", "archivo": final.name, "periodo": periodo,
+        "carpeta": f"{DEST.name}/{tasa.subsistema}", "archivo": final.name, "periodo": periodo,
         "url": URL.format(tip=tasa.tip), "server_fecha": consulta, "server_bytes": final.stat().st_size,
         "sha256": nuevo_hash, "descargado_en": dt.datetime.now().isoformat(timespec="seconds"),
         "accion": accion})
@@ -209,7 +231,8 @@ def descargar_mensual(page: Page, tasa: Tasa, periodo: int, control: Path) -> st
 
 
 def parse_args() -> argparse.Namespace:
-    p = argparse.ArgumentParser(description="Descarga las tasas activas (MN) de la SBS.")
+    p = argparse.ArgumentParser(description="Descarga las tasas activas o pasivas (MN) de la SBS.")
+    p.add_argument("--clase", choices=sorted(CLASES), default="activa", help="activa (defecto) o pasiva.")
     p.add_argument("--tip", action="append", help="B, F, C, R o E. Repetible.")
     p.add_argument("--desde", type=int, help="AAAAMM (ignora el de config/tasas.csv).")
     p.add_argument("--hasta", type=int, help="AAAAMM (por defecto, el último mes cerrado o disponible).")
@@ -222,6 +245,7 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> int:
     args = parse_args()
+    configurar(args.clase)
     control = DEFAULT_CONTROL
     log_file = setup_logging(control)
     prevent_sleep()

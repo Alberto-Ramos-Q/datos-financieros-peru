@@ -6,6 +6,7 @@ Descarga, lee y consolida los reportes públicos de la Superintendencia de Banca
   empresas financieras, cajas municipales, cajas rurales y empresas de crédito), desde 2010 o desde que la
   SBS publica cada cuadro.
 - **Tasas activas** por tipo de crédito y entidad, en moneda nacional, desde 2015.
+- **Tasas pasivas** por tipo de depósito, plazo y entidad (bancos, financieras, cajas municipales y rurales), en moneda nacional, desde 2015.
 - **SF-2103 «Evolución del Sistema Financiero»:** deudores únicos del sistema por grupo, trimestral.
 - **Clasificaciones de riesgo** de las entidades, desde los informes públicos de las clasificadoras.
 - **Maestro de entidades** (`config/entidades/`): reconoce las variantes de nombre de cada entidad, sus cambios

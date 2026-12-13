@@ -106,6 +106,28 @@ Tasas activas en moneda nacional por tipo de crédito y entidad.
 | `sin_dato` | category |  |
 | `moneda` | category | MN |
 
+## `sbs/tasas_pasivas.csv.gz`
+
+Tasas pasivas en moneda nacional por tipo de depósito, plazo y entidad (bancos, financieras y cajas).
+
+| Columna | Tipo | Ejemplo |
+|---|---|---|
+| `periodo` | int64 | 202610 |
+| `fecha_corte` | object | 2026-10-31 |
+| `subsistema` | object | cajas-rurales |
+| `formulario` | object | mensual |
+| `entidad_original` | object | Promedio |
+| `id_entidad` | object | crac-cencosud-scotia |
+| `es_promedio` | bool | True |
+| `cuadro` | int64 | 2 |
+| `deposito` | object | plazo_pj_mas_360d |
+| `tipo_deposito` | object | plazo |
+| `cliente` | object | personas_juridicas |
+| `tramo` | object | mas_360d |
+| `tasa` | float64 | 4.81 |
+| `sin_dato` | object | - |
+| `moneda` | object | MN |
+
 ## `sbs/indicadores_financieros.csv.gz`
 
 Cuadro de indicadores financieros del Boletín Estadístico (tal como lo publica la SBS, en formato largo).
